@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Сборка APK
+    name: Сборка Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -27,24 +27,33 @@ jobs:
       - name: Установка Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: platform-tools
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
 
       - name: Установка компонентов Android
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Установка Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Проверка файлов
+      - name: Проверка проекта
         run: |
-          echo "Проверка структуры проекта"
+          echo "Файлы проекта:"
           ls -la
+          echo "Файлы папки app:"
           ls -la app
 
+      - name: Проверка Gradle
+        run: |
+          gradle --version
+
       - name: Сборка приложения
-        run: gradle --no
+        run: gradle assembleDebug
+
+      - name: Проверка APK
+        run: |
+          find app/build/outputs/apk
