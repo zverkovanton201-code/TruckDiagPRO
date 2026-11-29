@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "TruckDiagPRO"
 
 include(":app")
-project(":app").projectDir = file("Приложение")
+project(":app").projectDir = file("приложение")
