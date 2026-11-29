@@ -19,23 +19,29 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
-        run: gradle assembleDebug
+      - name: Check project structure
+        run: |
+          echo "========== ROOT =========="
+          pwd
+          ls -la
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TruckDiagPRO-APK
-          path: app/build/outputs/apk/debug/*.apk
+          echo "========== PROJECT FILES =========="
+          find . -maxdepth 5 -type f | sort
+
+          echo "========== SETTINGS =========="
+          cat settings.gradle.kts
+
+          echo "========== GRADLE PROJECTS =========="
+          gradle projects
+
+          echo "========== GRADLE TASKS =========="
+          gradle tasks --all
