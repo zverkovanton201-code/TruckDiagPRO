@@ -1,4 +1,4 @@
-name: Сборка TruckDiagPRO
+name: Сборка TruckDiagPRO Android
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Сборка Android APK
+    name: Сборка APK
     runs-on: ubuntu-latest
 
     steps:
@@ -33,27 +33,29 @@ jobs:
 
       - name: Установка компонентов Android
         run: |
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Установка Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Проверка проекта
+      - name: Проверка файлов проекта
         run: |
-          echo "Файлы проекта:"
+          echo "Корень проекта:"
           ls -la
-          echo "Файлы папки app:"
+          echo "Папка app:"
           ls -la app
 
       - name: Проверка Gradle
-        run: |
-          gradle --version
+        run: gradle --version
 
-      - name: Сборка приложения
+      - name: Сборка APK
         run: gradle assembleDebug
 
-      - name: Проверка APK
+      - name: Поиск APK
         run: |
-          find app/build/outputs/apk
+          find app/build/outputs/apk -type f -name "*.apk"
+
+      - name: Сохранение APK
+        uses
