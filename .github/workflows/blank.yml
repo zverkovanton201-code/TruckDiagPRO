@@ -24,23 +24,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Настройка Android SDK
+      - name: Установка Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Принятие лицензий
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Установка компонентов Android
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Проверка проекта
         run: |
           ls -la
-          if [ ! -f gradlew ]; then
-            echo "ОШИБКА: Не найден файл gradlew"
-            exit 1
-          fi
-
-      - name: Подготовка Gradle
-        run: chmod +x gradlew
+          test -f gradlew || exit 1
+          chmod +x gradlew
 
       - name: Сборка приложения
         run: ./gradlew --no-daemon assembleDebug
