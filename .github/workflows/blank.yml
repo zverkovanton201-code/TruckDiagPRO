@@ -18,27 +18,31 @@ jobs:
       - name: Загрузка проекта
         uses: actions/checkout@v4
 
-      - name: Установка Java
+      - name: Установка Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Установка Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Принятие лицензий
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
       - name: Установка компонентов Android
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Проверка проекта
         run: |
+          echo "Проверяем файлы"
           ls -la
-          test -f gradlew || exit 1
+          if [ ! -f gradlew ]; then
+            echo "ОШИБКА: gradlew не найден"
+            exit 1
+          fi
           chmod +x gradlew
 
       - name: Сборка приложения
