@@ -11,43 +11,38 @@ permissions:
 
 jobs:
   build:
-    name: Сборка Android приложения
+    name: Сборка APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Загрузка проекта
         uses: actions/checkout@v4
 
-      - name: Установка Java 17
+      - name: Установка Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Установка Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
-
-      - name: Проверка Android SDK
+      - name: Настройка Android SDK
         run: |
-          echo "Android SDK установлен"
           echo "ANDROID_HOME=$ANDROID_HOME"
-          sdkmanager --version
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Проверка файлов проекта
+      - name: Проверка проекта
         run: |
           ls -la
-          test -f gradlew || {
-            echo "ОШИБКА: Не найден gradlew"
+          if [ ! -f gradlew ]; then
+            echo "ОШИБКА: Не найден файл gradlew"
             exit 1
-          }
+          fi
 
       - name: Подготовка Gradle
         run: chmod +x gradlew
 
-      - name: Сборка APK
+      - name: Сборка приложения
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Сохранение APK
