@@ -24,11 +24,19 @@ jobs:
       - name: Установка Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Подготовка Gradle
-        run: chmod +x gradlew
+      - name: Проверка файлов проекта
+        run: ls -la
+
+      - name: Проверка Gradle
+        run: |
+          if [ ! -f gradlew ]; then
+            echo "ОШИБКА: файл gradlew не найден!"
+            exit 1
+          fi
+          chmod +x gradlew
 
       - name: Сборка приложения
         run: ./gradlew assembleDebug
 
       - name: Сохранение APK
-        uses: actions/upload-artifact@v4
+        uses
