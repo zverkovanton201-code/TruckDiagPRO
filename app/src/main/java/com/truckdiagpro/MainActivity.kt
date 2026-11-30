@@ -391,7 +391,10 @@ fun TruckDiagApp() {
                 Modifier.fillMaxSize()
                     .padding(padding)
                     .padding(16.dp)
-                    .verticalScroll(rememberScrollState())
+                    .then(
+    if (section == "Коды ошибок") Modifier
+    else Modifier.verticalScroll(rememberScrollState())
+)
             ) {
                 if (section == null) {
                     Text(
