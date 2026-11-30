@@ -9,7 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.mutableStateListOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -22,19 +22,19 @@ data class ErrorCode(
     val description: String,
     val causes: List<String>,
     val checks: List<String>,
-    val repair: List<String>
+    val repair: List<String>,
+    val model: String = ""
 )
 
-private fun errorCodeToJson(item: ErrorCode): JSONObject {
-    return JSONObject().apply {
-        put("brand", item.brand)
-        put("code", item.code)
-        put("title", item.title)
-        put("description", item.description)
-        put("causes", JSONArray(item.causes))
-        put("checks", JSONArray(item.checks))
-        put("repair", JSONArray(item.repair))
-    }
+private fun errorCodeToJson(item: ErrorCode) = JSONObject().apply {
+    put("brand", item.brand)
+    put("model", item.model)
+    put("code", item.code)
+    put("title", item.title)
+    put("description", item.description)
+    put("causes", JSONArray(item.causes))
+    put("checks", JSONArray(item.checks))
+    put("repair", JSONArray(item.repair))
 }
 
 private fun jsonToErrorCode(item: JSONObject): ErrorCode {
@@ -50,7 +50,8 @@ private fun jsonToErrorCode(item: JSONObject): ErrorCode {
         description = item.optString("description"),
         causes = readList("causes"),
         checks = readList("checks"),
-        repair = readList("repair")
+        repair = readList("repair"),
+        model = item.optString("model")
     )
 }
 
@@ -62,36 +63,30 @@ fun loadErrorCodes(context: Context): List<ErrorCode> {
             localFile.readText()
         } else {
             context.assets.open("error_codes.json")
-                .bufferedReader()
-                .use { it.readText() }
+                .bufferedReader().use { it.readText() }
         }
 
-        val root = JSONObject(json)
-        val array = root.optJSONArray("codes") ?: JSONArray()
+        val array = JSONObject(json).optJSONArray("codes") ?: JSONArray()
 
         (0 until array.length()).mapNotNull {
             array.optJSONObject(it)?.let { obj ->
                 jsonToErrorCode(obj)
             }
         }
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         emptyList()
     }
 }
 
-private fun saveErrorCodes(
-    context: Context,
-    codes: List<ErrorCode>
-) {
-    val array = JSONArray()
-
-    codes.forEach {
-        array.put(errorCodeToJson(it))
-    }
-
-    val root = JSONObject()
-        .put("version", 1)
-        .put("codes", array)
+private fun saveErrorCodes(context: Context, codes: List<ErrorCode>) {
+    val root = JSONObject().put(
+        "version", 2
+    ).put(
+        "codes",
+        JSONArray().apply {
+            codes.forEach { put(errorCodeToJson(it)) }
+        }
+    )
 
     context.openFileOutput(
         "error_codes_user.json",
@@ -101,8 +96,10 @@ private fun saveErrorCodes(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ErrorCodesScreen(
+    isAdmin: Boolean = false,
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -114,14 +111,16 @@ fun ErrorCodesScreen(
     }
 
     var searchText by remember { mutableStateOf("") }
-    var selectedBrand by remember { mutableStateOf("Все марки") }
-    var brandMenuExpanded by remember { mutableStateOf(false) }
+    var selectedVehicle by remember { mutableStateOf("Все автомобили") }
+    var vehicleMenu by remember { mutableStateOf(false) }
     var selectedCode by remember { mutableStateOf<ErrorCode?>(null) }
 
     var showEditor by remember { mutableStateOf(false) }
     var editingIndex by remember { mutableIntStateOf(-1) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     var brand by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -129,43 +128,43 @@ fun ErrorCodesScreen(
     var checks by remember { mutableStateOf("") }
     var repair by remember { mutableStateOf("") }
 
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    val vehicles = listOf("Все автомобили") +
+        allCodes.map {
+            if (it.model.isBlank()) it.brand
+            else "${it.brand} ${it.model}"
+        }.filter { it.isNotBlank() }.distinct().sorted()
 
     fun openEditor(index: Int) {
         editingIndex = index
+        val item = allCodes.getOrNull(index)
 
-        val item = if (index >= 0) allCodes[index] else null
-
-        brand = item?.brand ?: ""
-        code = item?.code ?: ""
-        title = item?.title ?: ""
-        description = item?.description ?: ""
-        causes = item?.causes?.joinToString("\n") ?: ""
-        checks = item?.checks?.joinToString("\n") ?: ""
-        repair = item?.repair?.joinToString("\n") ?: ""
+        brand = item?.brand.orEmpty()
+        model = item?.model.orEmpty()
+        code = item?.code.orEmpty()
+        title = item?.title.orEmpty()
+        description = item?.description.orEmpty()
+        causes = item?.causes?.joinToString("\n").orEmpty()
+        checks = item?.checks?.joinToString("\n").orEmpty()
+        repair = item?.repair?.joinToString("\n").orEmpty()
 
         showEditor = true
     }
 
     fun saveEditor() {
-        if (brand.isBlank() || code.isBlank() || title.isBlank()) {
-            return
-        }
+        if (brand.isBlank() || code.isBlank() || title.isBlank()) return
 
-        fun parseLines(value: String): List<String> {
-            return value.lines()
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-        }
+        fun lines(value: String) =
+            value.lines().map { it.trim() }.filter { it.isNotBlank() }
 
         val item = ErrorCode(
-            brand = brand.trim(),
-            code = code.trim(),
-            title = title.trim(),
-            description = description.trim(),
-            causes = parseLines(causes),
-            checks = parseLines(checks),
-            repair = parseLines(repair)
+            brand.trim(),
+            code.trim(),
+            title.trim(),
+            description.trim(),
+            lines(causes),
+            lines(checks),
+            lines(repair),
+            model.trim()
         )
 
         if (editingIndex >= 0) {
@@ -180,27 +179,21 @@ fun ErrorCodesScreen(
         showEditor = false
     }
 
-    val brands = listOf("Все марки") +
-        allCodes.map { it.brand }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
+    val filtered = allCodes.filter { item ->
+        val vehicle = if (item.model.isBlank()) {
+            item.brand
+        } else {
+            "${item.brand} ${item.model}"
+        }
 
-    val filteredCodes = allCodes.filter { item ->
-        val matchesBrand =
-            selectedBrand == "Все марки" ||
-            item.brand.equals(selectedBrand, ignoreCase = true)
-
-        val query = searchText.trim()
-
-        val matchesSearch =
-            query.isEmpty() ||
-            item.code.contains(query, ignoreCase = true) ||
-            item.title.contains(query, ignoreCase = true) ||
-            item.description.contains(query, ignoreCase = true) ||
-            item.brand.contains(query, ignoreCase = true)
-
-        matchesBrand && matchesSearch
+        (selectedVehicle == "Все автомобили" ||
+            vehicle.equals(selectedVehicle, true)) &&
+            (
+                searchText.isBlank() ||
+                    item.code.contains(searchText, true) ||
+                    item.title.contains(searchText, true) ||
+                    item.description.contains(searchText, true)
+            )
     }
 
     if (showEditor) {
@@ -208,71 +201,82 @@ fun ErrorCodesScreen(
             onDismissRequest = { showEditor = false },
             title = {
                 Text(
-                    if (editingIndex >= 0) {
-                        "Редактировать ошибку"
-                    } else {
-                        "Добавить ошибку"
-                    }
+                    if (editingIndex >= 0)
+                        "Изменить код ошибки"
+                    else
+                        "Добавить код ошибки"
                 )
             },
             text = {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 500.dp)
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = 520.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     OutlinedTextField(
-                        value = brand,
-                        onValueChange = { brand = it },
-                        label = { Text("Марка техники") },
+                        brand,
+                        { brand = it },
+                        label = { Text("Марка автомобиля") },
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it },
+                        model,
+                        { model = it },
+                        label = { Text("Модель") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedTextField(
+                        code,
+                        { code = it },
                         label = { Text("Код ошибки") },
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
+                        title,
+                        { title = it },
                         label = { Text("Название ошибки") },
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Описание") },
+                        description,
+                        { description = it },
+                        label = { Text("Расшифровка / описание") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2
                     )
 
                     OutlinedTextField(
-                        value = causes,
-                        onValueChange = { causes = it },
-                        label = { Text("Причины — каждый пункт с новой строки") },
+                        causes,
+                        { causes = it },
+                        label = {
+                            Text("Причины — каждый пункт с новой строки")
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
+                        minLines = 2
                     )
 
                     OutlinedTextField(
-                        value = checks,
-                        onValueChange = { checks = it },
-                        label = { Text("Что проверить — каждый пункт с новой строки") },
+                        checks,
+                        { checks = it },
+                        label = {
+                            Text("Что проверить — каждый пункт с новой строки")
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
+                        minLines = 2
                     )
 
                     OutlinedTextField(
-                        value = repair,
-                        onValueChange = { repair = it },
-                        label = { Text("Ремонт — каждый пункт с новой строки") },
+                        repair,
+                        { repair = it },
+                        label = {
+                            Text("Действия по устранению")
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
+                        minLines = 2
                     )
                 }
             },
@@ -287,9 +291,7 @@ fun ErrorCodesScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showEditor = false }
-                ) {
+                TextButton(onClick = { showEditor = false }) {
                     Text("Отмена")
                 }
             }
@@ -299,28 +301,29 @@ fun ErrorCodesScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Удалить ошибку?") },
-            text = { Text("Запись будет удалена из базы.") },
+            title = { Text("Удалить запись?") },
+            text = {
+                Text("Код ошибки будет удалён из базы.")
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        val index = allCodes.indexOf(selectedCode)
-                        if (index >= 0) {
-                            allCodes.removeAt(index)
-                            saveErrorCodes(context, allCodes.toList())
-                        }
+                TextButton(onClick = {
+                    val index = allCodes.indexOf(selectedCode)
 
-                        selectedCode = null
-                        showDeleteDialog = false
+                    if (index >= 0) {
+                        allCodes.removeAt(index)
+                        saveErrorCodes(context, allCodes.toList())
                     }
-                ) {
+
+                    selectedCode = null
+                    showDeleteDialog = false
+                }) {
                     Text("Удалить")
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = { showDeleteDialog = false }
-                ) {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                }) {
                     Text("Отмена")
                 }
             }
@@ -328,89 +331,73 @@ fun ErrorCodesScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(12.dp)
+            .padding(16.dp)
     ) {
         if (selectedCode == null) {
+
             Text(
-                text = "База кодов ошибок",
-                style = MaterialTheme.typography.headlineSmall,
+                "ПОИСК КОДОВ ОШИБОК",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(12.dp))
-
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Назад")
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Button(
-                onClick = { openEditor(-1) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("+ Добавить ошибку")
-            }
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = searchText,
                 onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Поиск ошибки") },
-                placeholder = { Text("Например: MID 128, FMI 9") },
+                label = { Text("Поиск по коду или описанию") },
+                placeholder = { Text("MID 128, FMI 9") },
                 singleLine = true
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            Box {
-                OutlinedButton(
-                    onClick = { brandMenuExpanded = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(selectedBrand)
+            ExposedDropdownMenuBox(
+                expanded = vehicleMenu,
+                onExpandedChange = {
+                    vehicleMenu = !vehicleMenu
                 }
+            ) {
+                OutlinedTextField(
+                    value = selectedVehicle,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Выберите автомобиль") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(
+                            expanded = vehicleMenu
+                        )
+                    },
+                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                )
 
-                DropdownMenu(
-                    expanded = brandMenuExpanded,
-                    onDismissRequest = {
-                        brandMenuExpanded = false
-                    }
+                ExposedDropdownMenu(
+                    expanded = vehicleMenu,
+                    onDismissRequest = { vehicleMenu = false }
                 ) {
-                    brands.forEach { item ->
+                    vehicles.forEach { vehicle ->
                         DropdownMenuItem(
-                            text = { Text(item) },
+                            text = { Text(vehicle) },
                             onClick = {
-                                selectedBrand = item
-                                brandMenuExpanded = false
+                                selectedVehicle = vehicle
+                                vehicleMenu = false
                             }
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
-            Text("Найдено ошибок: ${filteredCodes.size}")
+            Text("Найдено ошибок: ${filtered.size}")
 
-            Spacer(Modifier.height(8.dp))
-
-            if (filteredCodes.isEmpty()) {
-                Text("Ошибок пока нет. Нажмите «Добавить ошибку».")
-            }
-
-            filteredCodes.forEach { item ->
+            filtered.forEach { item ->
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
+                    Modifier.fillMaxWidth()
                         .padding(vertical = 5.dp)
                         .clickable {
                             selectedCode = item
@@ -418,98 +405,119 @@ fun ErrorCodesScreen(
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
-                            "${item.brand} — ${item.code}",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
+                            "${item.brand} ${item.model} • ${item.code}",
+                            fontWeight = FontWeight.Bold
                         )
 
                         Text(item.title)
 
-                        if (item.description.isNotBlank()) {
-                            Text(
-                                item.description,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
                         Text(
-                            "Нажмите для подробностей",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall
+                            "Открыть расшифровку и действия",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
+
+            if (filtered.isEmpty()) {
+                Text("По вашему запросу ничего не найдено.")
+            }
+
+            if (isAdmin) {
+                Spacer(Modifier.height(14.dp))
+
+                Button(
+                    onClick = { openEditor(-1) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("+ Добавить код ошибки")
+                }
+            }
+
         } else {
+
             val item = selectedCode!!
 
             Text(
-                "Описание ошибки",
-                style = MaterialTheme.typography.headlineSmall,
+                "РАСШИФРОВКА ОШИБКИ",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             OutlinedButton(
                 onClick = { selectedCode = null },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Назад к списку")
+                Text("Назад к поиску")
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            Button(
-                onClick = {
-                    openEditor(allCodes.indexOf(item))
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Редактировать")
-            }
-
-            Spacer(Modifier.height(6.dp))
-
-            OutlinedButton(
-                onClick = { showDeleteDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Удалить ошибку")
-            }
-
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             Text(
-                "${item.brand} — ${item.code}",
+                "${item.brand} ${item.model} • ${item.code}",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(12.dp))
+            Text(
+                item.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
 
-            Text(item.title, fontWeight = FontWeight.Bold)
-
-            Spacer(Modifier.height(8.dp))
-
-            Text(item.description)
+            if (item.description.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(item.description)
+            }
 
             if (item.causes.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text("Возможные причины:", fontWeight = FontWeight.Bold)
-                item.causes.forEach { Text("• $it") }
+                Spacer(Modifier.height(14.dp))
+                Text("ВОЗМОЖНЫЕ ПРИЧИНЫ", fontWeight = FontWeight.Bold)
+
+                item.causes.forEach {
+                    Text("• $it")
+                }
             }
 
             if (item.checks.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text("Что проверить:", fontWeight = FontWeight.Bold)
-                item.checks.forEach { Text("• $it") }
+                Spacer(Modifier.height(14.dp))
+                Text("ЧТО ПРОВЕРИТЬ", fontWeight = FontWeight.Bold)
+
+                item.checks.forEach {
+                    Text("• $it")
+                }
             }
 
             if (item.repair.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Text("Способы устранения:", fontWeight = FontWeight.Bold)
-                item.repair.forEach { Text("• $it") }
+                Spacer(Modifier.height(14.dp))
+                Text("ДЕЙСТВИЯ ПО УСТРАНЕНИЮ", fontWeight = FontWeight.Bold)
+
+                item.repair.forEach {
+                    Text("• $it")
+                }
+            }
+
+            if (isAdmin) {
+                Spacer(Modifier.height(18.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        openEditor(allCodes.indexOf(item))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Редактировать запись")
+                }
+
+                TextButton(
+                    onClick = { showDeleteDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Удалить запись")
+                }
             }
         }
     }
