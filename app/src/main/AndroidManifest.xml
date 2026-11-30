@@ -8,7 +8,7 @@
         android:supportsRtl="true">
 
         <activity
-            android:name=".MainActivity"
+            android:name="ru.truckdiag.pro.MainActivity"
             android:exported="true">
 
             <intent-filter>
