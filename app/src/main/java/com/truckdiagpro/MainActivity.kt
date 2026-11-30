@@ -476,27 +476,13 @@ fun TruckDiagApp() {
                                 ) { Text(root.name) }
                             }
                         }
-"Коды ошибок" -> {
-    ErrorCodesScreen(
-        onBack = { section = null }
-    )
-}
-                            OutlinedTextField(
-                                code,
-                                { code = it },
-                                label = { Text("Введите код ошибки") },
-                                modifier = Modifier.fillMaxWidth()
+                        "Коды ошибок" -> {
+                            ErrorCodesScreen(
+                                onBack = { section = null }
                             )
-                            Button(
-                                onClick = {
-                                    errorMessage = if (code.isBlank()) {
-                                        "Введите код ошибки"
-                                    } else {
-                                        "Код $code пока отсутствует в локальной базе."
-                                    }
-                                }
-                            ) { Text("Найти ошибку") }
                         }
+
+                        "Мои файлы" -> {
 
                         "Мои файлы" -> {
                             if (files.isEmpty()) {
