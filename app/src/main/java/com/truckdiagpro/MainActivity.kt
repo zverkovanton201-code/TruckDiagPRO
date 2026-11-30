@@ -40,10 +40,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                TruckDiagApp()
-            }
-        }
+    val darkColors = darkColorScheme(
+        primary = androidx.compose.ui.graphics.Color(0xFF42D6C8),
+        onPrimary = androidx.compose.ui.graphics.Color(0xFF00201D),
+        secondary = androidx.compose.ui.graphics.Color(0xFF8FAFC0),
+        background = androidx.compose.ui.graphics.Color(0xFF0A1017),
+        surface = androidx.compose.ui.graphics.Color(0xFF121C26),
+        onBackground = androidx.compose.ui.graphics.Color(0xFFE6EDF3),
+        onSurface = androidx.compose.ui.graphics.Color(0xFFE6EDF3)
+    )
+
+    MaterialTheme(colorScheme = darkColors) {
+        TruckDiagApp()
+    }
+}
     }
 }
 
