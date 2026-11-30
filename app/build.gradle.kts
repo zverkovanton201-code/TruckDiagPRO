@@ -39,4 +39,5 @@ dependencies {
     implementation("androidx.compose.material3:material3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
-implementation("androidx.documentfile:documentfile:1.0.1")}
+implementation("androidx.documentfile:documentfile:1.0.1")versionCode = 2
+versionName = "1.1"}
