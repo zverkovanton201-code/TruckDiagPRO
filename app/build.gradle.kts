@@ -40,3 +40,4 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+implementation("androidx.documentfile:documentfile:1.0.1")
