@@ -421,6 +421,19 @@ fun TruckDiagApp() {
                             modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
                         ) { Text(item) }
                     }
+                    if (isAdmin) {
+    Spacer(Modifier.height(12.dp))
+
+    OutlinedButton(
+        onClick = {
+            section = "Администратор"
+            adminNodeId = null
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("⚙ УПРАВЛЕНИЕ МЕНЮ")
+    }
+                    }
                 } else {
                     Text(section.orEmpty(), style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(12.dp))
