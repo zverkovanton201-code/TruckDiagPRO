@@ -480,10 +480,11 @@ fun TruckDiagApp() {
                             }
                         }
                         "Коды ошибок" -> {
-                            ErrorCodesScreen(
-                                onBack = { section = null }
-                            )
-                        }
+    ErrorCodesScreen(
+        isAdmin = isAdmin,
+        onBack = { section = null }
+    )
+}
 
                       "Мои файлы" -> {
                             if (files.isEmpty()) {
