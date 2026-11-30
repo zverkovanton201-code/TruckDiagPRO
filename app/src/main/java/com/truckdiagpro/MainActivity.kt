@@ -476,9 +476,11 @@ fun TruckDiagApp() {
                                 ) { Text(root.name) }
                             }
                         }
-
-                        "Коды ошибок" -> {
-                            var code by remember { mutableStateOf("") }
+"Коды ошибок" -> {
+    ErrorCodesScreen(
+        onBack = { section = null }
+    )
+}
                             OutlinedTextField(
                                 code,
                                 { code = it },
