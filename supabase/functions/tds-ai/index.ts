@@ -79,7 +79,8 @@ async function gigachat(messages: ChatMessage[]) {
       "RqUID": crypto.randomUUID(),
     },
     body: "scope=GIGACHAT_API_PERS",
-  }, { client: GIGACHAT_HTTP_CLIENT });
+    client: GIGACHAT_HTTP_CLIENT,
+  });
   if (!tokenResponse.ok) {
     const details = (await tokenResponse.text()).slice(0, 1200);
     throw new Error(`GigaChat OAuth HTTP ${tokenResponse.status}: ${details || "пустой ответ"}`);
@@ -102,7 +103,8 @@ async function gigachat(messages: ChatMessage[]) {
       max_tokens: 1800,
       stream: false,
     }),
-  }, { client: GIGACHAT_HTTP_CLIENT });
+    client: GIGACHAT_HTTP_CLIENT,
+  });
   if (!chatResponse.ok) {
     const details = (await chatResponse.text()).slice(0, 1200);
     throw new Error(`GigaChat API HTTP ${chatResponse.status}: ${details || "пустой ответ"}`);
