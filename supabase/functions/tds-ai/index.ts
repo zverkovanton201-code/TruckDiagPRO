@@ -1,6 +1,7 @@
 // Supabase Edge Function: TDS AI diagnostic assistant.
 // Configure secret in Supabase: GIGACHAT_AUTH_KEY.
 // GigaChat is temporarily the only provider while diagnosing API errors.
+// TLS trust anchor: Russian Trusted Root CA (SHA-256 D26D2D0231B7C39F92CC738512BA54103519E4405D68B5BD703E9788CA8ECF31).
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 
 const corsHeaders = {
