@@ -2,6 +2,8 @@ package ru.truckdiag.pro
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -221,6 +223,10 @@ fun PdfFileViewer(
                                     (page.height * factor).toInt().coerceAtLeast(1),
                                     Bitmap.Config.ARGB_8888
                                 )
+                                // PDF page may contain transparent background areas.
+                                // Paint a white paper background first so dark app theme
+                                // cannot show through and make document text unreadable.
+                                Canvas(bmp).drawColor(Color.WHITE)
                                 page.render(
                                     bmp,
                                     null,
