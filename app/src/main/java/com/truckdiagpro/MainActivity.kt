@@ -482,6 +482,15 @@ fun TruckDiagApp() {
                                 Button(onClick = { section = "Каталог техники" }) { Text("Открыть каталог") }
                             } else {
                                 Text("Раздел: ${currentPath.joinToString(" / ") { it.name }}")
+                                if (currentPath.any { it.name == "FH4" } &&
+                                    currentPath.any { it.name == "2019" } &&
+                                    currentPath.any { it.name == "VOLVO" }
+                                ) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Fh4Euro6SystemReference(systemName = currentNode.name)
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Загруженные заводские схемы и документы", style = MaterialTheme.typography.titleMedium)
+                                }
                                 if (visibleFiles.isEmpty()) {
                                     Text("Для этой модели пока нет добавленных файлов.")
                                 } else {
