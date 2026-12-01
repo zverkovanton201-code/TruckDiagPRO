@@ -219,6 +219,7 @@ fun Fh4Euro6SystemReference(systemName: String) {
             ReferenceCard("Основные компоненты", article.components)
             ReferenceCard("Как работает система", article.operation)
             ReferenceCard("Функциональная схема связей", article.scheme)
+            if (systemName == "Питание и массы") Fh4PowerSupplyDiagram()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                     Text("Порядок первичной диагностики", style = MaterialTheme.typography.titleSmall)
