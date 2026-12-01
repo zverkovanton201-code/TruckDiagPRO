@@ -60,6 +60,16 @@ jobs:
           path: app/build/outputs/apk/debug/TruckDiagPRO.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Подготовка описания обновления
+        id: release_notes
+        run: |
+          {
+            echo "body<<TDS_RELEASE_NOTES"
+            echo "versionCode: $APP_VERSION_CODE"
+            cat RELEASE_NOTES.md
+            echo
+            echo "TDS_RELEASE_NOTES"
+          } >> "$GITHUB_OUTPUT"
       - name: Публикация обновления для приложения
         uses: softprops/action-gh-release@v2
         with:
@@ -69,5 +79,5 @@ jobs:
           prerelease: true
           make_latest: false
           overwrite_files: true
-          body: "versionCode: ${{ env.APP_VERSION_CODE }}"
+          body: ${{ steps.release_notes.outputs.body }}
           files: app/build/outputs/apk/debug/TruckDiagPRO.apk
