@@ -74,6 +74,44 @@ private data class MenuNode(
     val fileModel: String = ""
 )
 
+private val volvoSystems = listOf(
+    "Общие схемы", "Двигатель", "КПП / I-Shift", "ABS / EBS",
+    "Электрика кабины", "Электрика двигателя", "Питание и массы",
+    "CAN / J1939 / J1708", "AdBlue / SCR", "Приборная панель",
+    "Освещение", "Датчики и исполнительные механизмы", "Разъёмы и распиновки"
+)
+
+private fun volvoModelNode(brand: String, model: String): MenuNode {
+    val years = (1990..2026).toList().asReversed().map { year ->
+        MenuNode(
+            id = "year_${brand}_${model}_$year",
+            name = year.toString(),
+            children = volvoSystems.mapIndexed { index, system ->
+                MenuNode(
+                    id = "system_${brand}_${model}_${year}_$index",
+                    name = system,
+                    fileBrand = brand,
+                    fileModel = model
+                )
+            }
+        )
+    }
+    return MenuNode("model_${brand}_$model", model, years, brand, model)
+}
+
+private fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { node ->
+    val children = ensureVolvoStructure(node.children)
+    if (node.id == "brand_VOLVO" || node.name.equals("VOLVO", ignoreCase = true)) {
+        val models = listOf("FH", "FH12", "FH4", "FM", "FMX", "VNL")
+        val existing = children.associateBy { it.name }
+        node.copy(children = models.map { model ->
+            val current = existing[model]
+            if (current == null || current.children.isEmpty()) volvoModelNode("VOLVO", model)
+            else current.copy(children = current.children)
+        } + children.filter { it.name !in models })
+    } else node.copy(children = children)
+}
+
 private fun defaultMenuTree(): List<MenuNode> {
     val brands = linkedMapOf(
         "VOLVO" to listOf("FH", "FH12", "FH4", "FM", "FMX", "VNL"),
@@ -90,7 +128,8 @@ private fun defaultMenuTree(): List<MenuNode> {
     )
     val truckNodes = brands.map { (brand, models) ->
         MenuNode("brand_$brand", brand, models.map { model ->
-            MenuNode("model_${brand}_$model", model, fileBrand = brand, fileModel = model)
+            if (brand == "VOLVO") volvoModelNode(brand, model)
+            else MenuNode("model_${brand}_$model", model, fileBrand = brand, fileModel = model)
         })
     }
     return listOf(
@@ -177,7 +216,7 @@ fun TruckDiagApp() {
 
     var menuTree by remember { mutableStateOf(runCatching {
         val saved = prefs.getString("menu_tree_v1", null)
-        if (saved.isNullOrBlank()) defaultMenuTree() else menuFromJson(JSONArray(saved))
+        if (saved.isNullOrBlank()) defaultMenuTree() else ensureVolvoStructure(menuFromJson(JSONArray(saved)))
     }.getOrElse { defaultMenuTree() }) }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
     var adminNodeId by remember { mutableStateOf<String?>(null) }
@@ -432,8 +471,6 @@ fun TruckDiagApp() {
                     Spacer(Modifier.height(20.dp))
                     listOf(
                         "Каталог техники",
-                        "Электросхемы",
-                        "Схемы Volvo FH4",
                         "Диагностика",
                         "Коды ошибок",
                         "Мои файлы",
