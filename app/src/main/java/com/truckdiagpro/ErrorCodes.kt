@@ -10,6 +10,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -109,9 +113,13 @@ private fun saveErrorCodes(context: Context, codes: List<ErrorCode>) {
 @Composable
 fun ErrorCodesScreen(
     isAdmin: Boolean = false,
+    adminSession: TruckDiagAdminSession? = null,
     onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cloudLoading by remember { mutableStateOf(false) }
+    var cloudStatus by remember { mutableStateOf("Загружаем общую базу…") }
 
     val allCodes = remember {
         mutableStateListOf<ErrorCode>().apply {
@@ -136,6 +144,51 @@ fun ErrorCodesScreen(
     var causes by remember { mutableStateOf("") }
     var checks by remember { mutableStateOf("") }
     var repair by remember { mutableStateOf("") }
+
+    LaunchedEffect(adminSession) {
+        cloudLoading = true
+        cloudStatus = "Синхронизация с общей базой…"
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val remote = fetchOnlineErrorCodes()
+                if (adminSession != null) {
+                    // Import existing bundled/local entries once; existing cloud entries are never overwritten.
+                    loadErrorCodes(context).forEach { runCatching { insertOnlineErrorCodeIfMissing(adminSession, it) } }
+                }
+                remote + if (adminSession != null) fetchOnlineErrorCodes() else emptyList()
+            }
+        }
+        result.onSuccess { remote ->
+            val merged = linkedMapOf<String, ErrorCode>()
+            loadErrorCodes(context).forEach { merged[errorCodeKey(it)] = it }
+            remote.forEach { merged[errorCodeKey(it)] = it }
+            allCodes.clear()
+            allCodes.addAll(merged.values)
+            saveErrorCodes(context, allCodes.toList())
+            cloudStatus = "Общая база подключена • онлайн-записей: ${remote.size}"
+        }.onFailure {
+            cloudStatus = "Нет связи с общей базой. Показаны сохранённые коды."
+        }
+        cloudLoading = false
+    }
+
+    fun refreshCloud() {
+        scope.launch {
+            cloudLoading = true
+            cloudStatus = "Обновляем базу…"
+            val result = withContext(Dispatchers.IO) { runCatching { fetchOnlineErrorCodes() } }
+            result.onSuccess { remote ->
+                val merged = linkedMapOf<String, ErrorCode>()
+                loadErrorCodes(context).forEach { merged[errorCodeKey(it)] = it }
+                remote.forEach { merged[errorCodeKey(it)] = it }
+                allCodes.clear()
+                allCodes.addAll(merged.values)
+                saveErrorCodes(context, allCodes.toList())
+                cloudStatus = "Обновлено • онлайн-записей: ${remote.size}"
+            }.onFailure { cloudStatus = "Ошибка обновления: ${it.message}" }
+            cloudLoading = false
+        }
+    }
 
     val vehicles = listOf("Все автомобили") +
         allCodes.map {
@@ -176,6 +229,7 @@ fun ErrorCodesScreen(
             model.trim()
         )
 
+        val oldItem = if (editingIndex >= 0) allCodes.getOrNull(editingIndex) else null
         if (editingIndex >= 0) {
             allCodes[editingIndex] = item
         } else {
@@ -183,6 +237,23 @@ fun ErrorCodesScreen(
         }
 
         saveErrorCodes(context, allCodes.toList())
+        if (adminSession != null) {
+            scope.launch {
+                cloudLoading = true
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (oldItem != null && errorCodeKey(oldItem) != errorCodeKey(item)) {
+                            deleteOnlineErrorCode(adminSession, oldItem)
+                        }
+                        upsertOnlineErrorCode(adminSession, item)
+                    }
+                }
+                cloudStatus = if (result.isSuccess) "Код опубликован в общей базе." else "Сохранено на телефоне, но онлайн-отправка не удалась: ${result.exceptionOrNull()?.message}"
+                cloudLoading = false
+            }
+        } else {
+            cloudStatus = "Сохранено на этом устройстве. Для публикации войдите как администратор."
+        }
 
         selectedCode = null
         showEditor = false
@@ -321,8 +392,14 @@ fun ErrorCodesScreen(
                     val index = allCodes.indexOf(selectedCode)
 
                     if (index >= 0) {
-                        allCodes.removeAt(index)
+                        val removed = allCodes.removeAt(index)
                         saveErrorCodes(context, allCodes.toList())
+                        if (adminSession != null) {
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) { runCatching { deleteOnlineErrorCode(adminSession, removed) } }
+                                cloudStatus = if (result.isSuccess) "Код удалён из общей базы." else "Ошибка удаления из онлайн-базы: ${result.exceptionOrNull()?.message}"
+                            }
+                        }
                     }
 
                     selectedCode = null
@@ -354,7 +431,15 @@ fun ErrorCodesScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(
+                onClick = { refreshCloud() },
+                enabled = !cloudLoading,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (cloudLoading) "Обновление…" else "⟳ Обновить общую базу") }
+
+            Spacer(Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = searchText,
@@ -435,7 +520,7 @@ fun ErrorCodesScreen(
                 Text("По вашему запросу ничего не найдено.")
             }
 
-            if (isAdmin) {
+            if (isAdmin && adminSession != null) {
                 Spacer(Modifier.height(14.dp))
 
                 Button(
@@ -511,7 +596,7 @@ fun ErrorCodesScreen(
                 }
             }
 
-            if (isAdmin) {
+            if (isAdmin && adminSession != null) {
                 Spacer(Modifier.height(18.dp))
 
                 OutlinedButton(
