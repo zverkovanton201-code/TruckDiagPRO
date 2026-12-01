@@ -131,3 +131,38 @@ fun replaceTruckDiagMaterial(session: TruckDiagAdminSession, id: String, fileNam
 }
 
 // Shared catalog replacement helper is used by the administrator catalog screen.
+
+
+/** Delete a catalog row first, then its Storage object. If Storage cleanup fails,
+ * the catalog entry is still removed and the returned message warns about an orphaned object. */
+fun deleteTruckDiagMaterial(session: TruckDiagAdminSession, id: String, storagePath: String): String {
+    val rowUrl = "$TDP_SUPABASE_URL/rest/v1/catalog_files?id=eq." + URLEncoder.encode(id, "UTF-8")
+    val rowDelete = (URL(rowUrl).openConnection() as HttpURLConnection).apply {
+        requestMethod = "DELETE"; connectTimeout = 15000; readTimeout = 20000
+        setRequestProperty("apikey", TDP_SUPABASE_KEY)
+        setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("Prefer", "return=representation")
+    }
+    try {
+        val code = rowDelete.responseCode
+        val body = (if (code in 200..299) rowDelete.inputStream else rowDelete.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) error("Не удалось удалить запись каталога (HTTP $code): $body")
+        if (org.json.JSONArray(body).length() == 0) error("Запись не удалена: сервер не подтвердил удаление. Проверьте права администратора.")
+    } finally { rowDelete.disconnect() }
+
+    val encodedPath = storagePath.split("/").joinToString("/") {
+        URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+    }
+    val objectDelete = (URL("$TDP_SUPABASE_URL/storage/v1/object/truckdiag-materials/$encodedPath").openConnection() as HttpURLConnection).apply {
+        requestMethod = "DELETE"; connectTimeout = 15000; readTimeout = 30000
+        setRequestProperty("apikey", TDP_SUPABASE_KEY)
+        setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+    }
+    try {
+        val code = objectDelete.responseCode
+        val body = (if (code in 200..299) objectDelete.inputStream else objectDelete.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) return "Запись удалена из каталога, но файл в хранилище не удалён (HTTP $code)."
+    } finally { objectDelete.disconnect() }
+    return "Документ удалён из общего каталога и хранилища."
+}
