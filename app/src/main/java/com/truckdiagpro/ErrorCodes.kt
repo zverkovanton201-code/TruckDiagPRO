@@ -55,27 +55,36 @@ private fun jsonToErrorCode(item: JSONObject): ErrorCode {
     )
 }
 
-fun loadErrorCodes(context: Context): List<ErrorCode> {
-    return try {
-        val localFile = context.getFileStreamPath("error_codes_user.json")
-
-        val json = if (localFile.exists()) {
-            localFile.readText()
-        } else {
-            context.assets.open("error_codes.json")
-                .bufferedReader().use { it.readText() }
-        }
-
-        val array = JSONObject(json).optJSONArray("codes") ?: JSONArray()
-
-        (0 until array.length()).mapNotNull {
-            array.optJSONObject(it)?.let { obj ->
-                jsonToErrorCode(obj)
-            }
-        }
-    } catch (_: Exception) {
-        emptyList()
+private fun parseErrorCodes(json: String): List<ErrorCode> {
+    val array = JSONObject(json).optJSONArray("codes") ?: JSONArray()
+    return (0 until array.length()).mapNotNull { index ->
+        array.optJSONObject(index)?.let { jsonToErrorCode(it) }
     }
+}
+
+private fun errorCodeKey(item: ErrorCode): String =
+    "${item.brand.trim().lowercase()}|${item.model.trim().lowercase()}|${item.code.trim().replace(Regex("\\s+"), "").lowercase()}"
+
+fun loadErrorCodes(context: Context): List<ErrorCode> {
+    // Встроенная база всегда загружается первой. Локальные записи не могут
+    // случайно скрыть её, даже если локальный файл пустой или повреждён.
+    val builtIn = runCatching {
+        context.assets.open("error_codes.json").bufferedReader().use {
+            parseErrorCodes(it.readText())
+        }
+    }.getOrDefault(emptyList())
+
+    val local = runCatching {
+        val file = context.getFileStreamPath("error_codes_user.json")
+        if (file.exists()) parseErrorCodes(file.readText()) else emptyList()
+    }.getOrDefault(emptyList())
+
+    // Пользовательская запись с тем же ключом заменяет встроенную;
+    // остальные встроенные и пользовательские записи сохраняются.
+    val merged = linkedMapOf<String, ErrorCode>()
+    builtIn.forEach { merged[errorCodeKey(it)] = it }
+    local.forEach { merged[errorCodeKey(it)] = it }
+    return merged.values.toList()
 }
 
 private fun saveErrorCodes(context: Context, codes: List<ErrorCode>) {
@@ -190,9 +199,11 @@ fun ErrorCodesScreen(
             vehicle.equals(selectedVehicle, true)) &&
             (
                 searchText.isBlank() ||
-                    item.code.contains(searchText, true) ||
+                    item.code.replace(Regex("\\s+"), "").contains(searchText.replace(Regex("\\s+"), ""), true) ||
                     item.title.contains(searchText, true) ||
-                    item.description.contains(searchText, true)
+                    item.description.contains(searchText, true) ||
+                    item.brand.contains(searchText, true) ||
+                    item.model.contains(searchText, true)
             )
     }
 
