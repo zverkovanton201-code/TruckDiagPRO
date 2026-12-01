@@ -3,6 +3,9 @@ package ru.truckdiag.pro
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
+import android.content.Intent
+import android.provider.Settings
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -77,6 +80,11 @@ fun TruckDiagApp() {
     var adminLoginLoading by remember { mutableStateOf(false) }
     val adminLoginScope = rememberCoroutineScope()
     var errorMessage by remember { mutableStateOf("") }
+    var updateChecking by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<TruckDiagUpdate?>(null) }
+    var downloadedUpdate by remember { mutableStateOf<File?>(null) }
+    val updateScope = rememberCoroutineScope()
     var files by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
     var onlineMenuFiles by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
     var onlineMenuLoading by remember { mutableStateOf(false) }
@@ -258,6 +266,13 @@ fun TruckDiagApp() {
             }
         }
         LaunchedEffect(Unit) {
+        try {
+            availableUpdate = withContext(Dispatchers.IO) { checkForTruckDiagUpdate(context) }
+            if (availableUpdate != null) showUpdateDialog = true
+        } catch (_: Exception) { }
+    }
+
+    LaunchedEffect(Unit) {
         val catalog = File(context.filesDir, "catalog.json")
 
         if (!catalog.exists() && treeUri != null) {
@@ -426,6 +441,28 @@ fun TruckDiagApp() {
                             },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
                         ) { Text(item) }
+                    }
+                    Button(
+                        onClick = {
+                            updateChecking = true
+                            updateScope.launch {
+                                try {
+                                    availableUpdate = withContext(Dispatchers.IO) { checkForTruckDiagUpdate(context) }
+                                    if (availableUpdate != null) showUpdateDialog = true
+                                    else errorMessage = "Установлена последняя версия TruckDiagPRO."
+                                } catch (e: Exception) {
+                                    errorMessage = e.message ?: "Не удалось проверить обновление."
+                                } finally { updateChecking = false }
+                            }
+                        },
+                        enabled = !updateChecking,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                    ) { Text(if (updateChecking) "Проверяем обновления…" else "⟳ Проверить обновление") }
+                    if (downloadedUpdate != null) {
+                        Button(
+                            onClick = { errorMessage = installTruckDiagUpdate(context, downloadedUpdate!!) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Установить скачанное обновление") }
                     }
                     if (isAdmin) {
     Spacer(Modifier.height(12.dp))
@@ -725,6 +762,30 @@ Text("Материалы сохраняются внутри приложени�
                 }
             }
         }
+    }
+
+    if (showUpdateDialog && availableUpdate != null) {
+        val update = availableUpdate!!
+        AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            title = { Text("Доступно обновление TruckDiagPRO") },
+            text = { Text("Новая версия ${update.versionName} доступна. Скачать и установить её? Ваши материалы и настройки останутся на месте.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showUpdateDialog = false
+                    updateScope.launch {
+                        try {
+                            val apk = withContext(Dispatchers.IO) { downloadTruckDiagUpdate(context, update) }
+                            downloadedUpdate = apk
+                            errorMessage = installTruckDiagUpdate(context, apk)
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "Не удалось скачать обновление."
+                        }
+                    }
+                }) { Text("Скачать и установить") }
+            },
+            dismissButton = { TextButton(onClick = { showUpdateDialog = false }) { Text("Позже") } }
+        )
     }
 
     if (showMenuDialog) {
