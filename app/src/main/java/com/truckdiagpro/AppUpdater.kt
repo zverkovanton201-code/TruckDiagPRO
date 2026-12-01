@@ -13,7 +13,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class TruckDiagUpdate(val versionCode: Long, val versionName: String, val downloadUrl: String)
+data class TruckDiagUpdate(val versionCode: Long, val versionName: String, val downloadUrl: String, val releaseNotes: String)
 
 fun checkForTruckDiagUpdate(context: Context): TruckDiagUpdate? {
     val connection = URL("https://api.github.com/repos/zverkovanton201-code/TruckDiagPRO/releases/tags/mobile-latest").openConnection() as HttpURLConnection
@@ -29,6 +29,11 @@ fun checkForTruckDiagUpdate(context: Context): TruckDiagUpdate? {
         val versionText = Regex("versionCode\\s*:\\s*(\\d+)").find(release.optString("body"))?.groupValues?.get(1)
             ?: throw IllegalStateException("В релизе не указан номер версии.")
         val latestCode = versionText.toLong()
+        val releaseNotes = release.optString("body")
+            .lines()
+            .filterNot { it.trim().matches(Regex("(?i)versionCode\\s*:\\s*\\d+")) }
+            .joinToString("\\n")
+            .trim()
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         @Suppress("DEPRECATION")
         val legacyVersionCode = info.versionCode.toLong()
@@ -44,7 +49,7 @@ fun checkForTruckDiagUpdate(context: Context): TruckDiagUpdate? {
             }
         }
         if (downloadUrl.isBlank()) throw IllegalStateException("APK не найден в публикации обновления.")
-        return TruckDiagUpdate(latestCode, "сборка $latestCode", downloadUrl)
+        return TruckDiagUpdate(latestCode, "сборка $latestCode", downloadUrl, releaseNotes.ifBlank { "Исправления и улучшения приложения." })
     } finally { connection.disconnect() }
 }
 
