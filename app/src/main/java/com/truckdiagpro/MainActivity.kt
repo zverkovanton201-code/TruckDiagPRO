@@ -624,12 +624,11 @@ Text("Материалы сохраняются внутри приложени�
                                     val adminFiles = files.filter { it.brand == brandKey && it.model == modelKey }
                                     if (adminFiles.isEmpty()) Text("Пока нет документов.")
                                     adminFiles.forEach { f ->
-                                        FileRow(f, { fileToOpen = f }) {
-                                            runCatching {
-                                                adminFiles.forEach { f ->
     FileRow(f, { fileToOpen = f }) {
         runCatching {
-            DocumentFile.fromSingleUri(context, Uri.parse(f.path))?.delete()
+            val local = File(f.path)
+            if (local.exists()) local.delete()
+            else DocumentFile.fromSingleUri(context, Uri.parse(f.path))?.delete()
         }
         saveCatalog(files.filterNot { it.path == f.path })
     }
