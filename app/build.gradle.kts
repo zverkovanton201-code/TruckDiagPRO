@@ -38,11 +38,7 @@ dependencies {
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
-    buildTypes {
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("releaseKey")
-        }
-    }
+    
     implementation("androidx.compose.ui:ui-tooling-preview")
 
     implementation("androidx.compose.material3:material3")
