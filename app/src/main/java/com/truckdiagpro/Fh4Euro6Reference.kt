@@ -220,6 +220,7 @@ fun Fh4Euro6SystemReference(systemName: String) {
             ReferenceCard("Как работает система", article.operation)
             ReferenceCard("Функциональная схема связей", article.scheme)
             if (systemName == "Питание и массы") Fh4PowerSupplyDiagram()
+            if (systemName == "Питание и массы") Fh4PowerVoltageDropChecks()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                     Text("Порядок первичной диагностики", style = MaterialTheme.typography.titleSmall)
