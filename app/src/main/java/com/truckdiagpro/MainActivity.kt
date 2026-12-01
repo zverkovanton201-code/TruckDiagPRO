@@ -375,7 +375,17 @@ fun TruckDiagApp() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("TruckDiagPRO") },
+                title = { Text("TDS") },
+                actions = {
+                    if (section == null && fileToOpen == null) {
+                        IconButton(onClick = {
+                            section = "Администратор"
+                            if (!isAdmin) showPassword = true
+                        }) {
+                            Text("👤", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                },
                 navigationIcon = {
                     if (fileToOpen != null) {
                         TextButton(onClick = { fileToOpen = null }) { Text("Назад") }
@@ -426,10 +436,7 @@ fun TruckDiagApp() {
                     listOf(
                         "Каталог техники",
                         "Диагностика",
-                        "Коды ошибок",
-                        "Онлайн-каталог",
-                        "Мои файлы",
-                        "Администратор"
+                        "Коды ошибок"
                     ).forEach { item ->
                         Button(
                             onClick = {
