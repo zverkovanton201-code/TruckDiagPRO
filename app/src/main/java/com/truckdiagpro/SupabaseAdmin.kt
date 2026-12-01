@@ -4,6 +4,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.UUID
 
 private const val TDP_SUPABASE_URL = "https://lkiysyuhhakevohufakz.supabase.co"
 private const val TDP_SUPABASE_KEY = "sb_publishable__7Soi-WIPyJp7QrAijuCVQ_ykIIDudx"
@@ -46,4 +47,55 @@ fun signInTruckDiagAdmin(email: String, password: String): TruckDiagAdminSession
         if (org.json.JSONArray(body).length() == 0) error("У этой учётной записи нет прав администратора TruckDiagPRO.")
     } finally { check.disconnect() }
     return TruckDiagAdminSession(token, userId)
+}
+
+/** Upload a document to the shared catalog. The caller must already have a server-verified admin session. */
+fun uploadTruckDiagMaterial(
+    session: TruckDiagAdminSession,
+    fileName: String,
+    bytes: ByteArray,
+    brand: String,
+    model: String,
+    year: String,
+    system: String,
+    description: String
+) {
+    val safeName = fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "material.bin" }
+    val path = "${UUID.randomUUID()}_$safeName"
+    val encodedPath = URLEncoder.encode(path, "UTF-8").replace("+", "%20")
+    val upload = (URL("$TDP_SUPABASE_URL/storage/v1/object/truckdiag-materials/$encodedPath").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"; connectTimeout = 20000; readTimeout = 60000; doOutput = true
+        setRequestProperty("apikey", TDP_SUPABASE_KEY)
+        setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+        setRequestProperty("Content-Type", "application/octet-stream")
+        setRequestProperty("x-upsert", "false")
+    }
+    try {
+        upload.outputStream.use { it.write(bytes) }
+        val code = upload.responseCode
+        val body = (if (code in 200..299) upload.inputStream else upload.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) error("Не удалось загрузить файл в хранилище (HTTP $code): $body")
+    } finally { upload.disconnect() }
+
+    val row = JSONObject()
+        .put("name", fileName)
+        .put("brand", brand)
+        .put("model", model)
+        .put("year", year)
+        .put("system", system)
+        .put("description", description)
+        .put("storage_path", path)
+    val insert = (URL("$TDP_SUPABASE_URL/rest/v1/catalog_files").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"; connectTimeout = 15000; readTimeout = 20000; doOutput = true
+        setRequestProperty("apikey", TDP_SUPABASE_KEY)
+        setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Prefer", "return=minimal")
+    }
+    try {
+        insert.outputStream.use { it.write(row.toString().toByteArray(Charsets.UTF_8)) }
+        val code = insert.responseCode
+        val body = (if (code in 200..299) insert.inputStream else insert.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) error("Файл загружен, но запись каталога не создана (HTTP $code): $body")
+    } finally { insert.disconnect() }
 }
