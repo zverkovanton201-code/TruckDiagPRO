@@ -211,6 +211,43 @@ fun TruckDiagApp() {
             }
         }
     }
+        val onlineMaterialPicker = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                val session = adminSession
+                if (session == null) {
+                    errorMessage = "Сначала войдите в учётную запись администратора."
+                } else {
+                    adminLoginScope.launch {
+                        try {
+                            val original = displayName(uri)
+                            val bytes = withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    ?: error("Не удалось прочитать выбранный файл.")
+                            }
+                            withContext(Dispatchers.IO) {
+                                val year = Regex("(20[0-9]{2})").find(adminModel.orEmpty())?.value.orEmpty()
+                                uploadTruckDiagMaterial(
+                                    session = session,
+                                    fileName = original,
+                                    bytes = bytes,
+                                    brand = adminBrand.orEmpty(),
+                                    model = adminModel.orEmpty(),
+                                    year = year,
+                                    system = adminNode?.name.orEmpty(),
+                                    description = pendingDescription.trim()
+                                )
+                            }
+                            pendingDescription = ""
+                            errorMessage = "Документ опубликован в общем онлайн-каталоге. Он будет доступен всем пользователям."
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "Не удалось опубликовать документ."
+                        }
+                    }
+                }
+            }
+        }
         LaunchedEffect(Unit) {
         val catalog = File(context.filesDir, "catalog.json")
 
@@ -598,6 +635,11 @@ Text("Материалы сохраняются внутри приложени�
     onClick = { showDescriptionDialog = true },
     modifier = Modifier.fillMaxWidth()
 ) { Text("Добавить файл / фото / PDF сюда") }
+                                    Button(
+                                        onClick = { onlineMaterialPicker.launch(arrayOf("*/*")) },
+                                        enabled = adminSession != null,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Опубликовать документ для всех пользователей") }
                                     val adminFiles = files.filter { it.brand == brandKey && it.model == modelKey }
                                     if (adminFiles.isEmpty()) Text("Пока нет документов.")
                                     adminFiles.forEach { f ->
