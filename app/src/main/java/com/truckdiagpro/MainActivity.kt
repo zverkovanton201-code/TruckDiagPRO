@@ -764,8 +764,9 @@ Text("Материалы сохраняются внутри приложени�
         }
     }
 
-    if (showUpdateDialog && availableUpdate != null) {
-        val update = availableUpdate!!
+    val updateToShow = availableUpdate
+    if (showUpdateDialog && updateToShow != null) {
+        val update = updateToShow
         AlertDialog(
             onDismissRequest = { showUpdateDialog = false },
             title = { Text("Доступно обновление TruckDiagPRO") },
