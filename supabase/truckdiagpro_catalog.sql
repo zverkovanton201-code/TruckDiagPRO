@@ -13,6 +13,8 @@ create table if not exists public.catalog_files (
  created_at timestamptz not null default now()
 );
 alter table public.catalog_files enable row level security;
+grant usage on schema public to anon, authenticated;
+grant select on public.catalog_files to anon, authenticated;
 drop policy if exists "Catalog is readable by everyone" on public.catalog_files;
 create policy "Catalog is readable by everyone" on public.catalog_files for select to anon, authenticated using (true);
 insert into storage.buckets(id,name,public) values('truckdiag-materials','truckdiag-materials',true)
