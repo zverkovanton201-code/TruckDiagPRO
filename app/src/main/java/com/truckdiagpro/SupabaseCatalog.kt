@@ -147,6 +147,54 @@ private fun fetchOnlineMaterials():List<OnlineMaterial>{
         return (0 until a.length()).map { i -> val o=a.getJSONObject(i); OnlineMaterial(o.optString("id"),o.optString("name"),o.optString("brand"),o.optString("model"),o.optString("year"),o.optString("system"),o.optString("description"),o.optString("storage_path")) }
     } finally { c.disconnect() }
 }
+
+/** Loads shared cloud documents for display directly inside the equipment menu. */
+fun fetchOnlineMenuMaterials(): List<TruckFile> =
+    fetchOnlineMaterials().map { item ->
+        TruckFile(
+            name = item.name,
+            path = item.storagePath,
+            brand = item.brand,
+            model = item.model,
+            description = item.description,
+            year = item.year,
+            system = item.system
+        )
+    }
+
+/** Downloads a menu document to the app-private cache so it can be opened and reused offline. */
+fun downloadOnlineMenuMaterial(context: Context, item: TruckFile): File {
+    val safeName = item.name.replace(Regex("[^A-Za-zА-Яа-яЁё0-9._-]"), "_").ifBlank { "material.bin" }
+    val dir = File(context.filesDir, "online_materials").apply { mkdirs() }
+    val out = File(dir, "${item.path.hashCode()}_$safeName")
+    if (out.exists() && out.length() > 0L) return out
+
+    val encodedPath = item.path.split("/").joinToString("/") {
+        URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+    }
+    val url = "${SupabaseConfig.PROJECT_URL}/storage/v1/object/public/${SupabaseConfig.BUCKET}/$encodedPath"
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 15000
+        readTimeout = 30000
+        setRequestProperty("apikey", SupabaseConfig.PUBLISHABLE_KEY)
+        setRequestProperty("Authorization", "Bearer ${SupabaseConfig.PUBLISHABLE_KEY}")
+    }
+    try {
+        val code = connection.responseCode
+        if (code !in 200..299) error("Не удалось скачать материал из хранилища (HTTP $code).")
+        val temp = File(dir, "${out.name}.part")
+        connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output) } }
+        if (!temp.renameTo(out)) {
+            temp.copyTo(out, overwrite = true)
+            temp.delete()
+        }
+        return out
+    } finally {
+        connection.disconnect()
+    }
+}
+
 private fun downloadOnlineMaterial(context:Context,item:OnlineMaterial):File{
     val p=item.storagePath.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
     val url="${SupabaseConfig.PROJECT_URL}/storage/v1/object/public/${SupabaseConfig.BUCKET}/$p"
