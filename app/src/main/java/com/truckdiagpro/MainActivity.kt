@@ -171,6 +171,9 @@ fun TruckDiagApp() {
     }
     var pendingDescription by remember { mutableStateOf("") }
     var showDescriptionDialog by remember { mutableStateOf(false) }
+    var fh4Year by remember { mutableIntStateOf(2020) }
+    var fh4YearMenuExpanded by remember { mutableStateOf(false) }
+    var fh4Category by remember { mutableStateOf("Общие схемы") }
 
     var menuTree by remember { mutableStateOf(runCatching {
         val saved = prefs.getString("menu_tree_v1", null)
@@ -430,6 +433,7 @@ fun TruckDiagApp() {
                     listOf(
                         "Каталог техники",
                         "Электросхемы",
+                        "Схемы Volvo FH4",
                         "Диагностика",
                         "Коды ошибок",
                         "Мои файлы",
@@ -489,6 +493,78 @@ fun TruckDiagApp() {
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Открыть электросхемы и материалы") }
+                            }
+                        }
+
+                        "Схемы Volvo FH4" -> {
+                            val fh4Categories = listOf(
+                                "Общие схемы",
+                                "Питание и массы",
+                                "Сеть CAN / J1939",
+                                "EMS — двигатель",
+                                "EBS / ABS — тормоза",
+                                "SCR / AdBlue",
+                                "Коробка передач I-Shift",
+                                "Освещение и приборная панель",
+                                "Датчики и исполнительные механизмы"
+                            )
+                            Text("Выберите год выпуска Volvo FH4:")
+                            Box {
+                                OutlinedButton(
+                                    onClick = { fh4YearMenuExpanded = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Год: $fh4Year  ▼") }
+                                DropdownMenu(
+                                    expanded = fh4YearMenuExpanded,
+                                    onDismissRequest = { fh4YearMenuExpanded = false }
+                                ) {
+                                    (2012..2020).toList().reversed().forEach { year ->
+                                        DropdownMenuItem(
+                                            text = { Text(year.toString()) },
+                                            onClick = {
+                                                fh4Year = year
+                                                fh4YearMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text("Разделы схем:")
+                            fh4Categories.forEach { category ->
+                                OutlinedButton(
+                                    onClick = { fh4Category = category },
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                                ) {
+                                    Text(if (fh4Category == category) "✓ $category" else category)
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text("Volvo FH4 $fh4Year — $fh4Category",
+                                style = MaterialTheme.typography.titleMedium)
+                            val fh4Files = files.filter {
+                                it.brand == "VOLVO" &&
+                                it.model == "FH4-$fh4Year" &&
+                                it.description.startsWith("[$fh4Category]")
+                            }
+                            if (fh4Files.isEmpty()) {
+                                Text("Для этого года и раздела схемы пока не загружены. Заводские распиновки и соединения не подменяются универсальными схемами.")
+                            } else {
+                                fh4Files.forEach { item ->
+                                    FileRow(item, { fileToOpen = item }, null)
+                                }
+                            }
+                            if (isAdmin) {
+                                Spacer(Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        adminBrand = "VOLVO"
+                                        adminModel = "FH4-$fh4Year"
+                                        pendingDescription = "[$fh4Category] "
+                                        showDescriptionDialog = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Добавить схему для $fh4Year года") }
                             }
                         }
 
@@ -749,12 +825,12 @@ Text("Материалы сохраняются внутри приложени�
     if (showDescriptionDialog) {
         AlertDialog(
             onDismissRequest = { showDescriptionDialog = false },
-            title = { Text("Описание материала") },
+            title = { Text("Описание схемы Volvo FH4") },
             text = {
                 OutlinedTextField(
                     pendingDescription,
                     { pendingDescription = it },
-                    label = { Text("Описание фото или документа") },
+                    label = { Text("Категория указана автоматически — добавьте уточнение") },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
