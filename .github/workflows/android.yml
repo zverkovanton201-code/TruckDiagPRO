@@ -20,7 +20,7 @@ jobs:
       RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
       RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-      RELEASE_KEYSTORE_FILE: ${{ runner.temp }}/truckdiagpro-release.jks
+      RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/truckdiagpro-release.jks
     steps:
       - name: Загрузка проекта
         uses: actions/checkout@v4
