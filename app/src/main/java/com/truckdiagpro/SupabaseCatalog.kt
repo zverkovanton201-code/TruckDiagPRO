@@ -38,6 +38,7 @@ fun OnlineCatalogScreen(adminSession: TruckDiagAdminSession? = null, onOpen:(Str
     var actionMessage by remember { mutableStateOf("") }
     var busyId by remember { mutableStateOf<String?>(null) }
     var replaceTarget by remember { mutableStateOf<OnlineMaterial?>(null) }
+    var deleteTarget by remember { mutableStateOf<OnlineMaterial?>(null) }
     fun refresh() { scope.launch {
         loading=true
         try { materials=withContext(Dispatchers.IO){ fetchOnlineMaterials() }; message=if(materials.isEmpty()) "В онлайн-каталоге пока нет документов." else "Материалов: ${materials.size}" }
@@ -93,11 +94,41 @@ fun OnlineCatalogScreen(adminSession: TruckDiagAdminSession? = null, onOpen:(Str
                             OutlinedButton(onClick = { replaceTarget = item; replacePicker.launch(arrayOf("*/*")) }, enabled = busyId == null) {
                                 Text(if (busyId == item.id) "Заменяем…" else "Заменить документ")
                             }
+                            OutlinedButton(onClick = { deleteTarget = item }, enabled = busyId == null) {
+                                Text(if (busyId == item.id) "Удаляем…" else "Удалить документ")
+                            }
                         }
                     }
                 }
             }
         }
+    }
+    val targetToDelete = deleteTarget
+    if (targetToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { if (busyId == null) deleteTarget = null },
+            title = { Text("Удалить документ?") },
+            text = { Text("«${targetToDelete.name}» будет удалён из общего каталога для всех пользователей. Это действие нельзя отменить.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val session = adminSession
+                    if (session != null && busyId == null) scope.launch {
+                        busyId = targetToDelete.id
+                        try {
+                            val result = withContext(Dispatchers.IO) { deleteTruckDiagMaterial(session, targetToDelete.id, targetToDelete.storagePath) }
+                            actionMessage = result
+                            deleteTarget = null
+                            refresh()
+                        } catch (e: Exception) {
+                            actionMessage = e.message ?: "Не удалось удалить документ."
+                        } finally { busyId = null }
+                    }
+                }, enabled = adminSession != null && busyId == null) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }, enabled = busyId == null) { Text("Отмена") }
+            }
+        )
     }
 }
 
