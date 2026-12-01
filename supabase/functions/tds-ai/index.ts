@@ -70,7 +70,7 @@ function allowRequest(ip: string): boolean {
 async function gigachat(messages: ChatMessage[]) {
   const authKey = Deno.env.get("GIGACHAT_AUTH_KEY");
   if (!authKey) throw new Error("GigaChat не настроен");
-  const tokenResponse = await fetch("https://api.giga.chat/api/v2/oauth", {
+  const tokenResponse = await fetch("https://ngw.devices.sberbank.ru:9443/api/v2/oauth", {
     method: "POST",
     headers: {
       "Authorization": `Basic ${authKey}`,
