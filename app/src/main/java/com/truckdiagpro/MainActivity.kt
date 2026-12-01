@@ -258,27 +258,6 @@ fun TruckDiagApp() {
         }
         return name ?: "Документ"
     }
-
-    val folderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-                treeUri = uri
-                prefs.edit().putString("storage_tree_uri", uri.toString()).apply()
-                loadCatalog()
-                errorMessage = "Папка хранения подключена. Найдено файлов: ${files.size}"
-            } catch (e: Exception) {
-                errorMessage = "Не удалось подключить папку: ${e.localizedMessage}"
-            }
-        }
-    }
-
         val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
