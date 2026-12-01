@@ -78,11 +78,15 @@ fun TruckDiagApp() {
     val adminLoginScope = rememberCoroutineScope()
     var errorMessage by remember { mutableStateOf("") }
     var files by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
+    var onlineMenuFiles by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
+    var onlineMenuLoading by remember { mutableStateOf(false) }
+    var onlineMenuError by remember { mutableStateOf("") }
     var fileToOpen by remember { mutableStateOf<TruckFile?>(null) }
     var treeUri by remember {
         mutableStateOf(prefs.getString("storage_tree_uri", null)?.let(Uri::parse))
     }
     var pendingDescription by remember { mutableStateOf("") }
+    var pendingOnlineSystem by remember { mutableStateOf("") }
     var showDescriptionDialog by remember { mutableStateOf(false) }
     var fh4Year by remember { mutableIntStateOf(2020) }
     var fh4YearMenuExpanded by remember { mutableStateOf(false) }
@@ -122,7 +126,9 @@ fun TruckDiagApp() {
                     o.optString("path"),
                     o.optString("brand"),
                     o.optString("model"),
-                    o.optString("description")
+                    o.optString("description"),
+                    o.optString("year"),
+                    o.optString("system")
                 )
             }
         } catch (_: Exception) {
@@ -154,6 +160,8 @@ fun TruckDiagApp() {
                         .put("brand", f.brand)
                         .put("model", f.model)
                         .put("description", f.description)
+                        .put("year", f.year)
+                        .put("system", f.system)
                 )
             }
 
@@ -235,12 +243,13 @@ fun TruckDiagApp() {
                                     brand = adminBrand.orEmpty(),
                                     model = adminModel.orEmpty(),
                                     year = year,
-                                    system = adminNodeId?.let { findMenuNode(menuTree, it)?.name }.orEmpty(),
+                                    system = pendingOnlineSystem.ifBlank { adminNodeId?.let { findMenuNode(menuTree, it)?.name }.orEmpty() },
                                     description = pendingDescription.trim()
                                 )
                             }
                             pendingDescription = ""
-                            errorMessage = "Документ опубликован в общем онлайн-каталоге. Он будет доступен всем пользователям."
+                            pendingOnlineSystem = ""
+                            errorMessage = "Файл сохранён в онлайн-хранилище и привязан к выбранному пункту меню. Он появится у всех пользователей."
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Не удалось опубликовать документ."
                         }
@@ -308,8 +317,32 @@ fun TruckDiagApp() {
         prefs.edit().putString("menu_tree_v1", menuToJson(menuTree).toString()).apply()
     }
 
+    LaunchedEffect(section, selectedNodeId) {
+        if (section == "Каталог техники" || section == "Электросхемы") {
+            onlineMenuLoading = true
+            onlineMenuError = ""
+            try {
+                onlineMenuFiles = withContext(Dispatchers.IO) { fetchOnlineMenuMaterials() }
+            } catch (e: Exception) {
+                onlineMenuError = e.message ?: "Не удалось загрузить материалы из онлайн-хранилища."
+            } finally {
+                onlineMenuLoading = false
+            }
+        }
+    }
+
     val currentPath = selectedNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
     val currentNode = selectedNodeId?.let { findMenuNode(menuTree, it) }
+
+    val selectedYear = currentPath.firstOrNull { it.name.matches(Regex("20[0-9]{2}")) }?.name.orEmpty()
+    val currentOnlineModel = currentNode?.fileModel.orEmpty().let { base ->
+        if (base.isNotBlank() && selectedYear.isNotBlank() && !base.endsWith("-$selectedYear")) "$base-$selectedYear" else base
+    }
+    val currentOnlineFiles = onlineMenuFiles.filter { item ->
+        currentNode != null && item.brand == currentNode.fileBrand &&
+            item.model == currentOnlineModel &&
+            (item.system.isBlank() || item.system == currentNode.name)
+    }
     val adminPath = adminNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
     val adminNode = adminNodeId?.let { findMenuNode(menuTree, it) }
 
@@ -504,11 +537,14 @@ fun TruckDiagApp() {
                                     onClick = {
                                         adminBrand = "VOLVO"
                                         adminModel = "FH4-$fh4Year"
-                                        pendingDescription = "[$fh4Category] "
-                                        showDescriptionDialog = true
+                                        pendingDescription = ""
+                                        pendingOnlineSystem = fh4Category
+                                        if (adminSession == null) errorMessage = "Сначала войдите в учётную запись администратора."
+                                        else onlineMaterialPicker.launch(arrayOf("*/*"))
                                     },
+                                    enabled = adminSession != null,
                                     modifier = Modifier.fillMaxWidth()
-                                ) { Text("Добавить схему для $fh4Year года") }
+                                ) { Text("Добавить схему в меню для $fh4Year года") }
                             }
                         }
 
@@ -527,12 +563,29 @@ fun TruckDiagApp() {
                                     Spacer(Modifier.height(12.dp))
                                     Text("Загруженные заводские схемы и документы", style = MaterialTheme.typography.titleMedium)
                                 }
-                                if (visibleFiles.isEmpty()) {
-                                    Text("Для этой модели пока нет добавленных файлов.")
-                                } else {
-                                    visibleFiles.forEach { f ->
-                                        FileRow(f, { fileToOpen = f }, null)
-                                    }
+                                Text("Материалы в меню")
+                                visibleFiles.forEach { f ->
+                                    FileRow(f, { fileToOpen = f }, null)
+                                }
+                                Text("Файлы из общего онлайн-хранилища", style = MaterialTheme.typography.titleMedium)
+                                if (onlineMenuLoading) CircularProgressIndicator()
+                                if (onlineMenuError.isNotBlank()) Text("Онлайн: $onlineMenuError")
+                                if (currentOnlineFiles.isEmpty() && !onlineMenuLoading) {
+                                    Text("Для этого пункта меню онлайн-файлы пока не добавлены.")
+                                }
+                                currentOnlineFiles.forEach { cloudFile ->
+                                    FileRow(cloudFile, {
+                                        adminLoginScope.launch {
+                                            try {
+                                                val downloaded = withContext(Dispatchers.IO) {
+                                                    downloadOnlineMenuMaterial(context, cloudFile)
+                                                }
+                                                fileToOpen = cloudFile.copy(path = downloaded.absolutePath)
+                                            } catch (e: Exception) {
+                                                errorMessage = e.message ?: "Не удалось скачать файл."
+                                            }
+                                        }
+                                    }, null)
                                 }
                             }
                         }
@@ -628,18 +681,21 @@ Text("Материалы сохраняются внутри приложени�
                                 if (adminNode != null) {
                                     val brandKey = adminNode.fileBrand.ifBlank { adminNode.id }
                                     val modelKey = adminNode.fileModel
+                                    val adminYear = adminPath.firstOrNull { it.name.matches(Regex("20[0-9]{2}")) }?.name.orEmpty()
+                                    val onlineModelKey = if (modelKey.isNotBlank() && adminYear.isNotBlank() && !modelKey.endsWith("-$adminYear")) "$modelKey-$adminYear" else modelKey
                                     adminBrand = brandKey
-                                    adminModel = modelKey
+                                    adminModel = onlineModelKey
+                                    pendingOnlineSystem = adminNode.name
                                     Text("Материалы выбранного пункта:")
                                     Button(
-    onClick = { showDescriptionDialog = true },
-    modifier = Modifier.fillMaxWidth()
-) { Text("Добавить файл / фото / PDF сюда") }
-                                    Button(
-                                        onClick = { onlineMaterialPicker.launch(arrayOf("*/*")) },
+                                        onClick = {
+                                            pendingDescription = ""
+                                            if (adminSession == null) errorMessage = "Сначала войдите в учётную запись администратора."
+                                            else onlineMaterialPicker.launch(arrayOf("*/*"))
+                                        },
                                         enabled = adminSession != null,
                                         modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Опубликовать документ для всех пользователей") }
+                                    ) { Text("Добавить файл / фото / PDF сюда") }
                                     val adminFiles = files.filter { it.brand == brandKey && it.model == modelKey }
                                     if (adminFiles.isEmpty()) Text("Пока нет документов.")
                                     adminFiles.forEach { f ->
