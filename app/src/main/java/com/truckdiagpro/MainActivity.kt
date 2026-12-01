@@ -618,23 +618,22 @@ Text("Материалы сохраняются внутри приложени�
                                     adminModel = modelKey
                                     Text("Материалы выбранного пункта:")
                                     Button(
-                                        onClick = {
-                                            if (treeUri == null) errorMessage = "Сначала выберите папку хранения."
-                                            else showDescriptionDialog = true
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Добавить файл / фото / PDF сюда") }
+    onClick = { showDescriptionDialog = true },
+    modifier = Modifier.fillMaxWidth()
+) { Text("Добавить файл / фото / PDF сюда") }
                                     val adminFiles = files.filter { it.brand == brandKey && it.model == modelKey }
                                     if (adminFiles.isEmpty()) Text("Пока нет документов.")
                                     adminFiles.forEach { f ->
                                         FileRow(f, { fileToOpen = f }) {
                                             runCatching {
-                                                DocumentFile.fromSingleUri(context, Uri.parse(f.path))?.delete()
-                                            }
-                                            saveCatalog(files.filterNot { it.path == f.path })
-                                        }
-                                    }
-                                }
+                                                adminFiles.forEach { f ->
+    FileRow(f, { fileToOpen = f }) {
+        runCatching {
+            DocumentFile.fromSingleUri(context, Uri.parse(f.path))?.delete()
+        }
+        saveCatalog(files.filterNot { it.path == f.path })
+    }
+}
 
                                 Button(
                                     onClick = { showChangePassword = true },
