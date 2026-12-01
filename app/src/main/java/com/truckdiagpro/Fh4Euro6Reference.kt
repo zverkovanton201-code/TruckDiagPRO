@@ -196,12 +196,11 @@ private val fh4Euro6Articles = mapOf(
         "Датчик → вход соответствующего ECU → обработка и контроль правдоподобия → команда ECU → исполнительный механизм.",
         "Не подавать питание напрямую на неизвестный исполнительный механизм и не использовать универсальные значения сопротивления без данных конкретной детали."
     ),
-    "КПП / I-Shift" to Fh4Euro6Articles.getValue("КПП")
 )
 
 @Composable
 fun Fh4Euro6SystemReference(systemName: String) {
-    val article = fh4Euro6Articles[systemName]
+    val article = fh4Euro6Articles[systemName] ?: if (systemName == "КПП / I-Shift") fh4Euro6Articles["КПП"] else null
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
