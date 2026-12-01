@@ -431,13 +431,15 @@ fun ErrorCodesScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.height(8.dp))
-            Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(
-                onClick = { refreshCloud() },
-                enabled = !cloudLoading,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (cloudLoading) "Обновление…" else "⟳ Обновить общую базу") }
+            if (isAdmin) {
+                Spacer(Modifier.height(8.dp))
+                Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(
+                    onClick = { refreshCloud() },
+                    enabled = !cloudLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (cloudLoading) "Обновление…" else "⟳ Обновить общую базу") }
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -445,53 +447,51 @@ fun ErrorCodesScreen(
                 value = searchText,
                 onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Поиск по коду или описанию") },
-                placeholder = { Text("MID 128, FMI 9") },
+                label = { Text(if (isAdmin) "Поиск по коду или описанию" else "Введите код ошибки") },
+                placeholder = { Text("Например: MID 128 FMI 9") },
                 singleLine = true
             )
 
-            Spacer(Modifier.height(10.dp))
-
-            ExposedDropdownMenuBox(
-                expanded = vehicleMenu,
-                onExpandedChange = {
-                    vehicleMenu = !vehicleMenu
-                }
-            ) {
-                OutlinedTextField(
-                    value = selectedVehicle,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Выберите автомобиль") },
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(
-                            expanded = vehicleMenu
-                        )
-                    },
-                    modifier = Modifier.menuAnchor().fillMaxWidth()
-                )
-
-                ExposedDropdownMenu(
+            if (isAdmin) {
+                Spacer(Modifier.height(10.dp))
+                ExposedDropdownMenuBox(
                     expanded = vehicleMenu,
-                    onDismissRequest = { vehicleMenu = false }
+                    onExpandedChange = { vehicleMenu = !vehicleMenu }
                 ) {
-                    vehicles.forEach { vehicle ->
-                        DropdownMenuItem(
-                            text = { Text(vehicle) },
-                            onClick = {
-                                selectedVehicle = vehicle
-                                vehicleMenu = false
-                            }
-                        )
+                    OutlinedTextField(
+                        value = selectedVehicle,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Выберите автомобиль") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vehicleMenu) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = vehicleMenu,
+                        onDismissRequest = { vehicleMenu = false }
+                    ) {
+                        vehicles.forEach { vehicle ->
+                            DropdownMenuItem(
+                                text = { Text(vehicle) },
+                                onClick = {
+                                    selectedVehicle = vehicle
+                                    vehicleMenu = false
+                                }
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                Text("Все записи базы: ${allCodes.size}")
+            } else if (searchText.isBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text("Введите код ошибки — приложение найдёт расшифровку в общей базе.")
+            } else {
+                Spacer(Modifier.height(12.dp))
+                Text("Результаты поиска: ${filtered.size}")
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            Text("Найдено ошибок: ${filtered.size}")
-
-            filtered.forEach { item ->
+            if (isAdmin || searchText.isNotBlank()) filtered.forEach { item ->
                 Card(
                     Modifier.fillMaxWidth()
                         .padding(vertical = 5.dp)
@@ -516,8 +516,8 @@ fun ErrorCodesScreen(
                 }
             }
 
-            if (filtered.isEmpty()) {
-                Text("По вашему запросу ничего не найдено.")
+            if (searchText.isNotBlank() && filtered.isEmpty()) {
+                Text("Код не найден. Проверьте написание или попробуйте другой формат.")
             }
 
             if (isAdmin && adminSession != null) {
