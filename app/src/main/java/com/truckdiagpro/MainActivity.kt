@@ -554,7 +554,7 @@ fun TruckDiagApp() {
 }
 
                       "Онлайн-каталог" -> {
-                            OnlineCatalogScreen { name, path, brand, model, description ->
+                            OnlineCatalogScreen(adminSession = adminSession) { name, path, brand, model, description ->
                                 fileToOpen = TruckFile(name, path, brand, model, description)
                             }
                         }
