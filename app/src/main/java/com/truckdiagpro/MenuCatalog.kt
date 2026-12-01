@@ -8,7 +8,9 @@ data class TruckFile(
     val path: String,
     val brand: String = "",
     val model: String = "",
-    val description: String = ""
+    val description: String = "",
+    val year: String = "",
+    val system: String = ""
 )
 
 
