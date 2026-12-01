@@ -344,6 +344,7 @@ fun TruckDiagApp() {
                         "Каталог техники",
                         "Диагностика",
                         "Коды ошибок",
+                        "Онлайн-каталог",
                         "Мои файлы",
                         "Администратор"
                     ).forEach { item ->
@@ -516,6 +517,12 @@ fun TruckDiagApp() {
         onBack = { section = null }
     )
 }
+
+                      "Онлайн-каталог" -> {
+                            OnlineCatalogScreen { name, path, brand, model, description ->
+                                fileToOpen = TruckFile(name, path, brand, model, description)
+                            }
+                        }
 
                       "Мои файлы" -> {
                             if (files.isEmpty()) {
