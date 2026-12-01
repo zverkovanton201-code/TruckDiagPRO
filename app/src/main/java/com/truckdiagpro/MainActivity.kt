@@ -778,7 +778,21 @@ Text("Материалы сохраняются внутри приложени�
         AlertDialog(
             onDismissRequest = { showUpdateDialog = false },
             title = { Text("Доступно обновление TruckDiagPRO") },
-            text = { Text("Новая версия ${update.versionName} доступна. Скачать и установить её? Ваши материалы и настройки останутся на месте.") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text("Новая версия ${update.versionName} доступна.")
+                    Spacer(Modifier.height(12.dp))
+                    Text("Что нового:", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    Text(update.releaseNotes)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Скачать и установить обновление? Ваши материалы и настройки останутся на месте.")
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     showUpdateDialog = false
