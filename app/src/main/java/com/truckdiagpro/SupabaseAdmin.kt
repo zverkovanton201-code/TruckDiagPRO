@@ -99,3 +99,33 @@ fun uploadTruckDiagMaterial(
         if (code !in 200..299) error("Файл загружен, но запись каталога не создана (HTTP $code): $body")
     } finally { insert.disconnect() }
 }
+
+
+fun replaceTruckDiagMaterial(session: TruckDiagAdminSession, id: String, fileName: String, bytes: ByteArray) {
+    val safeName = fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "material.bin" }
+    val newPath = "${UUID.randomUUID()}_$safeName"
+    val encoded = URLEncoder.encode(newPath, "UTF-8").replace("+", "%20")
+    val upload = (URL("$TDP_SUPABASE_URL/storage/v1/object/truckdiag-materials/$encoded").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"; connectTimeout = 20000; readTimeout = 60000; doOutput = true
+        setRequestProperty("apikey", TDP_SUPABASE_KEY); setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+        setRequestProperty("Content-Type", "application/octet-stream"); setRequestProperty("x-upsert", "false")
+    }
+    try {
+        upload.outputStream.use { it.write(bytes) }
+        val code = upload.responseCode
+        val body = (if (code in 200..299) upload.inputStream else upload.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) error("Не удалось загрузить новый файл (HTTP $code): $body")
+    } finally { upload.disconnect() }
+    val patchUrl = "$TDP_SUPABASE_URL/rest/v1/catalog_files?id=eq." + URLEncoder.encode(id, "UTF-8")
+    val patch = (URL(patchUrl).openConnection() as HttpURLConnection).apply {
+        requestMethod = "PATCH"; connectTimeout = 15000; readTimeout = 20000; doOutput = true
+        setRequestProperty("apikey", TDP_SUPABASE_KEY); setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+        setRequestProperty("Content-Type", "application/json"); setRequestProperty("Prefer", "return=minimal")
+    }
+    try {
+        patch.outputStream.use { it.write(JSONObject().put("name", fileName).put("storage_path", newPath).toString().toByteArray(Charsets.UTF_8)) }
+        val code = patch.responseCode
+        val body = (if (code in 200..299) patch.inputStream else patch.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) error("Новый файл загружен, но карточка каталога не обновлена (HTTP $code): $body")
+    } finally { patch.disconnect() }
+}
