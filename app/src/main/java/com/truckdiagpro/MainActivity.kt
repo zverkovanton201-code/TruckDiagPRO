@@ -235,7 +235,7 @@ fun TruckDiagApp() {
                                     brand = adminBrand.orEmpty(),
                                     model = adminModel.orEmpty(),
                                     year = year,
-                                    system = adminNode?.name.orEmpty(),
+                                    system = adminNodeId?.let { findMenuNode(menuTree, it)?.name }.orEmpty(),
                                     description = pendingDescription.trim()
                                 )
                             }
