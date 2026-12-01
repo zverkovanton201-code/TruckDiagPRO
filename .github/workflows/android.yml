@@ -8,7 +8,7 @@ on:
       - feature/truckdiagpro-update
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -21,47 +21,53 @@ jobs:
       RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
       RELEASE_KEYSTORE_FILE: ${{ github.workspace }}/truckdiagpro-release.jks
+      APP_VERSION_CODE: ${{ 1000 + github.run_number }}
+
     steps:
       - name: Загрузка проекта
         uses: actions/checkout@v4
-
       - name: Установка Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Установка Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
-
       - name: Установка компонентов Android
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Установка Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Подготовка ключа подписи
         run: |
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_FILE"
           test -s "$RELEASE_KEYSTORE_FILE"
-
       - name: Проверка Gradle
         run: gradle --version
-
       - name: Сборка APK
-        run: gradle assembleDebug
-
+        run: |
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/TruckDiagPRO.apk
       - name: Сохранение APK
         uses: actions/upload-artifact@v4
         with:
           name: TruckDiagPRO-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/TruckDiagPRO.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Публикация обновления для приложения
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-latest
+          name: TruckDiagPRO — последняя версия
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          body: "versionCode: ${{ env.APP_VERSION_CODE }}"
+          files: app/build/outputs/apk/debug/TruckDiagPRO.apk
