@@ -783,6 +783,7 @@ Text("Материалы сохраняются внутри приложени�
         )
     }
 }
+}
 
 @Composable
 private fun FileRow(
