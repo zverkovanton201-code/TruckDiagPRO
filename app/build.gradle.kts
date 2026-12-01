@@ -5,6 +5,14 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        create("releaseKey") {
+            storeFile = file(System.getenv("RELEASE_KEYSTORE_FILE")!!)
+            storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+        }
+    }
     namespace = "com.truckdiagpro"
     compileSdk = 35
 
