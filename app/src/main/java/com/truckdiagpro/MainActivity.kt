@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,9 +71,11 @@ fun TruckDiagApp() {
     var adminModel by remember { mutableStateOf<String?>(null) }
     var isAdmin by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
-    var showChangePassword by remember { mutableStateOf(false) }
+    var adminEmail by remember { mutableStateOf("zverkovaalina201@gmail.com") }
     var password by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
+    var adminSession by remember { mutableStateOf<TruckDiagAdminSession?>(null) }
+    var adminLoginLoading by remember { mutableStateOf(false) }
+    val adminLoginScope = rememberCoroutineScope()
     var errorMessage by remember { mutableStateOf("") }
     var files by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
     var fileToOpen by remember { mutableStateOf<TruckFile?>(null) }
@@ -209,11 +212,6 @@ fun TruckDiagApp() {
         }
     }
         LaunchedEffect(Unit) {
-        val old = prefs.getString("admin_password", null)
-        if (old == null || old == "1234") {
-            prefs.edit().putString("admin_password", "159357").apply()
-        }
-
         val catalog = File(context.filesDir, "catalog.json")
 
         if (!catalog.exists() && treeUri != null) {
@@ -614,13 +612,9 @@ Text("Материалы сохраняются внутри приложени�
 }
 
                                 Button(
-                                    onClick = { showChangePassword = true },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Изменить пароль") }
-
-                                Button(
                                     onClick = {
                                         isAdmin = false
+                                        adminSession = null
                                         section = null
                                         adminBrand = null
                                         adminModel = null
@@ -682,66 +676,54 @@ Text("Материалы сохраняются внутри приложени�
                 section = null
                 password = ""
             },
-            title = { Text("Вход администратора") },
+            title = { Text("Вход администратора TruckDiagPRO") },
             text = {
-                OutlinedTextField(
-                    password,
-                    { password = it },
-                    label = { Text("Пароль") }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = adminEmail,
+                        onValueChange = { adminEmail = it },
+                        label = { Text("Электронная почта") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Пароль Supabase") },
+                        singleLine = true
+                    )
+                    if (adminLoginLoading) CircularProgressIndicator()
+                }
             },
             confirmButton = {
                 TextButton(
+                    enabled = !adminLoginLoading && adminEmail.isNotBlank() && password.isNotBlank(),
                     onClick = {
-                        if (password == (prefs.getString("admin_password", "159357") ?: "159357")) {
-                            isAdmin = true
-                            showPassword = false
-                            password = ""
-                        } else {
-                            errorMessage = "Неверный пароль"
+                        adminLoginLoading = true
+                        adminLoginScope.launch {
+                            try {
+                                val session = withContext(Dispatchers.IO) {
+                                    signInTruckDiagAdmin(adminEmail, password)
+                                }
+                                adminSession = session
+                                isAdmin = true
+                                showPassword = false
+                                password = ""
+                                errorMessage = "Вход выполнен. Права администратора подтверждены сервером."
+                            } catch (e: Exception) {
+                                errorMessage = e.message ?: "Не удалось войти."
+                            } finally {
+                                adminLoginLoading = false
+                            }
                         }
                     }
                 ) { Text("Войти") }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        showPassword = false
-                        section = null
-                        password = ""
-                    }
-                ) { Text("Отмена") }
-            }
-        )
-    }
-
-    if (showChangePassword) {
-        AlertDialog(
-            onDismissRequest = { showChangePassword = false },
-            title = { Text("Изменение пароля") },
-            text = {
-                OutlinedTextField(
-                    newPassword,
-                    { newPassword = it },
-                    label = { Text("Новый пароль") }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (newPassword.length >= 4) {
-                            prefs.edit().putString("admin_password", newPassword).apply()
-                            newPassword = ""
-                            showChangePassword = false
-                            errorMessage = "Пароль изменён"
-                        } else {
-                            errorMessage = "Минимум 4 символа"
-                        }
-                    }
-                ) { Text("Сохранить") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showChangePassword = false }) { Text("Отмена") }
+                TextButton(onClick = {
+                    showPassword = false
+                    section = null
+                    password = ""
+                }) { Text("Отмена") }
             }
         )
     }
