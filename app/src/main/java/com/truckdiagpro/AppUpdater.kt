@@ -30,7 +30,9 @@ fun checkForTruckDiagUpdate(context: Context): TruckDiagUpdate? {
             ?: throw IllegalStateException("В релизе не указан номер версии.")
         val latestCode = versionText.toLong()
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        @Suppress("DEPRECATION")
+        val legacyVersionCode = info.versionCode.toLong()
+        val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else legacyVersionCode
         if (latestCode <= currentCode) return null
         val assets = release.getJSONArray("assets")
         var downloadUrl = ""
@@ -42,7 +44,7 @@ fun checkForTruckDiagUpdate(context: Context): TruckDiagUpdate? {
             }
         }
         if (downloadUrl.isBlank()) throw IllegalStateException("APK не найден в публикации обновления.")
-        return TruckDiagUpdate(latestCode, release.optString("name", "новая версия"), downloadUrl)
+        return TruckDiagUpdate(latestCode, "сборка $latestCode", downloadUrl)
     } finally { connection.disconnect() }
 }
 
