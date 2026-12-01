@@ -639,6 +639,7 @@ fun TruckDiagApp() {
                         "Коды ошибок" -> {
     ErrorCodesScreen(
         isAdmin = isAdmin,
+        adminSession = adminSession,
         onBack = { section = null }
     )
 }
