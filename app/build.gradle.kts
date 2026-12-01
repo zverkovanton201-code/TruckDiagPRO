@@ -34,13 +34,15 @@ android {
         jvmTarget = "17"
     }
 
-    buildFeatures {
+        buildFeatures {
         compose = true
-       buildTypes {
+    }
+
+    buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("releaseKey")
         }
-    } }
+    }
 }
 
 dependencies {
