@@ -21,8 +21,8 @@ android {
         minSdk = 24
         targetSdk = 35
 
-        versionCode = 3
-        versionName = "1.1"
+        versionCode = (System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 3)
+        versionName = "1.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
     }
 
     compileOptions {
