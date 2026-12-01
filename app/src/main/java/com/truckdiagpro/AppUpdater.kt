@@ -32,7 +32,7 @@ fun checkForTruckDiagUpdate(context: Context): TruckDiagUpdate? {
         val releaseNotes = release.optString("body")
             .lines()
             .filterNot { it.trim().matches(Regex("(?i)versionCode\\s*:\\s*\\d+")) }
-            .joinToString("\\n")
+            .joinToString("\n")
             .trim()
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         @Suppress("DEPRECATION")
