@@ -129,3 +129,5 @@ fun replaceTruckDiagMaterial(session: TruckDiagAdminSession, id: String, fileNam
         if (code !in 200..299) error("Новый файл загружен, но карточка каталога не обновлена (HTTP $code): $body")
     } finally { patch.disconnect() }
 }
+
+// Shared catalog replacement helper is used by the administrator catalog screen.
