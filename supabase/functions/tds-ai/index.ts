@@ -1,6 +1,6 @@
 // Supabase Edge Function: TDS AI diagnostic assistant.
 // Configure secrets in Supabase: GIGACHAT_AUTH_KEY, YANDEX_API_KEY, YANDEX_FOLDER_ID.
-// Optional: OPENAI_API_KEY. Provider order can be changed with AI_PROVIDER_ORDER.
+// The Russian providers are used in order: GigaChat first, YandexGPT as fallback.
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 
 const corsHeaders = {
@@ -95,28 +95,6 @@ async function yandex(messages: ChatMessage[]) {
   return { answer, provider: data.model || model };
 }
 
-async function openai(messages: ChatMessage[]) {
-  const apiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!apiKey) throw new Error("OpenAI API не настроен");
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: Deno.env.get("OPENAI_MODEL") || "gpt-4.1-mini",
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-      temperature: 0.2,
-      max_tokens: 1800,
-    }),
-  });
-  if (!response.ok) throw new Error(`OpenAI API: HTTP ${response.status}`);
-  const data = await response.json();
-  const answer = data?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("OpenAI вернул пустой ответ");
-  return { answer, provider: data.model || "OpenAI" };
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -144,7 +122,7 @@ serve(async (req) => {
     }
     if (vehicleContext) messages.unshift({ role: "user", content: `Данные техники для этого диалога: ${vehicleContext}` });
 
-    const configured = (Deno.env.get("AI_PROVIDER_ORDER") || "gigachat,yandex,openai")
+    const configured = (Deno.env.get("AI_PROVIDER_ORDER") || "gigachat,yandex")
       .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
     const failures: string[] = [];
     for (const provider of configured) {
@@ -152,7 +130,6 @@ serve(async (req) => {
         let result;
         if (provider === "gigachat") result = await gigachat(messages);
         else if (provider === "yandex") result = await yandex(messages);
-        else if (provider === "openai") result = await openai(messages);
         else continue;
         return new Response(JSON.stringify(result), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
