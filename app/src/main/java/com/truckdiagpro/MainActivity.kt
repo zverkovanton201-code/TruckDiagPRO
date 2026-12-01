@@ -557,12 +557,8 @@ fun TruckDiagApp() {
                             if (!isAdmin) {
                                 Text("Для входа нужен пароль администратора.")
                             } else {
-                                Text("РЕЖИМ АДМИНИСТРАТОРА")
-                                Text("Хранилище: ${if (treeUri == null) "не выбрано" else "подключено"}")
-                                Button(
-                                    onClick = { folderPicker.launch(null) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Выбрать папку хранения / восстановить файлы") }
+                               Text("Хранилище: внутренняя память TruckDiagPRO")
+Text("Материалы сохраняются внутри приложения и доступны офлайн.")
 
                                 Text("УПРАВЛЕНИЕ МЕНЮ")
                                 OutlinedButton(
