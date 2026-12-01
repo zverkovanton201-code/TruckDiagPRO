@@ -365,7 +365,7 @@ fun TruckDiagApp() {
                     .padding(padding)
                     .padding(16.dp)
                     .then(
-    if (section == "Коды ошибок") Modifier
+    if (section == "Коды ошибок" || section == "Онлайн-каталог") Modifier
     else Modifier.verticalScroll(rememberScrollState())
 )
             ) {
