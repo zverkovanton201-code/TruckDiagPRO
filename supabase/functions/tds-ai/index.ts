@@ -1,6 +1,6 @@
 // Supabase Edge Function: TDS AI diagnostic assistant.
-// Configure secrets in Supabase: GIGACHAT_AUTH_KEY, YANDEX_API_KEY, YANDEX_FOLDER_ID.
-// The Russian providers are used in order: GigaChat first, YandexGPT as fallback.
+// Configure secret in Supabase: GIGACHAT_AUTH_KEY.
+// GigaChat is temporarily the only provider while diagnosing API errors.
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 
 const corsHeaders = {
@@ -44,8 +44,14 @@ async function gigachat(messages: ChatMessage[]) {
     },
     body: "scope=GIGACHAT_API_PERS",
   });
-  if (!tokenResponse.ok) throw new Error(`GigaChat OAuth: HTTP ${tokenResponse.status}`);
+  if (!tokenResponse.ok) {
+    const details = (await tokenResponse.text()).slice(0, 1200);
+    throw new Error(`GigaChat OAuth HTTP ${tokenResponse.status}: ${details || "пустой ответ"}`);
+  }
   const tokenData = await tokenResponse.json();
+  if (typeof tokenData?.access_token !== "string" || !tokenData.access_token) {
+    throw new Error(`GigaChat OAuth: токен не получен. Ответ: ${JSON.stringify(tokenData).slice(0, 800)}`);
+  }
   const chatResponse = await fetch("https://api.giga.chat/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -61,39 +67,16 @@ async function gigachat(messages: ChatMessage[]) {
       stream: false,
     }),
   });
-  if (!chatResponse.ok) throw new Error(`GigaChat: HTTP ${chatResponse.status}`);
+  if (!chatResponse.ok) {
+    const details = (await chatResponse.text()).slice(0, 1200);
+    throw new Error(`GigaChat API HTTP ${chatResponse.status}: ${details || "пустой ответ"}`);
+  }
   const data = await chatResponse.json();
   const answer = data?.choices?.[0]?.message?.content;
   if (typeof answer !== "string" || !answer.trim()) throw new Error("GigaChat вернул пустой ответ");
   return { answer, provider: data.model || "GigaChat" };
 }
 
-async function yandex(messages: ChatMessage[]) {
-  const apiKey = Deno.env.get("YANDEX_API_KEY");
-  const folderId = Deno.env.get("YANDEX_FOLDER_ID");
-  if (!apiKey || !folderId) throw new Error("YandexGPT не настроен");
-  const model = Deno.env.get("YANDEX_MODEL") || "yandexgpt-5.1";
-  const response = await fetch("https://ai.api.cloud.yandex.net/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Api-Key ${apiKey}`,
-      "OpenAI-Project": folderId,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: `gpt://${folderId}/${model}`,
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-      temperature: 0.2,
-      max_tokens: 1800,
-      stream: false,
-    }),
-  });
-  if (!response.ok) throw new Error(`YandexGPT: HTTP ${response.status}`);
-  const data = await response.json();
-  const answer = data?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) throw new Error("YandexGPT вернул пустой ответ");
-  return { answer, provider: data.model || model };
-}
 
 
 serve(async (req) => {
@@ -122,25 +105,17 @@ serve(async (req) => {
     }
     if (vehicleContext) messages.unshift({ role: "user", content: `Данные техники для этого диалога: ${vehicleContext}` });
 
-    const configured = (Deno.env.get("AI_PROVIDER_ORDER") || "gigachat,yandex")
-      .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-    const failures: string[] = [];
-    for (const provider of configured) {
-      try {
-        let result;
-        if (provider === "gigachat") result = await gigachat(messages);
-        else if (provider === "yandex") result = await yandex(messages);
-        else continue;
-        return new Response(JSON.stringify(result), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      } catch (e) {
-        failures.push(e instanceof Error ? e.message : String(e));
-      }
+    try {
+      const result = await gigachat(messages);
+      return new Response(JSON.stringify(result), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      return new Response(JSON.stringify({ error: message }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
-    return new Response(JSON.stringify({
-      error: failures.length ? failures.join("; ") : "Не настроен ни один провайдер ИИ.",
-    }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Ошибка запроса" }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
