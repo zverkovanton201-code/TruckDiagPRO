@@ -36,7 +36,11 @@ android {
 
     buildFeatures {
         compose = true
-    }
+       buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("releaseKey")
+        }
+    } }
 }
 
 dependencies {
