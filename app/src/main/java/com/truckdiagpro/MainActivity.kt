@@ -635,13 +635,22 @@ fun TruckDiagApp() {
                         }
 
                         "Диагностика" -> {
-                            Text("Выберите марку автомобиля")
+                            Text("Помощник по поиску неисправностей", style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(
+                                onClick = { section = "ИИ-диагност" },
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                            ) { Text("✦ ИИ-ДИАГНОСТ") }
+                            Spacer(Modifier.height(8.dp))
+                            Text("Или выберите марку техники:")
                             menuTree.forEach { root ->
                                 OutlinedButton(
                                     onClick = { selectedNodeId = root.id; section = "Каталог техники" },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text(root.name) }
                             }
+                        }
+                        "ИИ-диагност" -> {
+                            AiDiagnosticScreen()
                         }
                         "Коды ошибок" -> {
     ErrorCodesScreen(
