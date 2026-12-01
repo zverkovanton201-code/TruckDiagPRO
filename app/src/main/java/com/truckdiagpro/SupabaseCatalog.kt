@@ -38,6 +38,12 @@ fun OnlineCatalogScreen(adminSession: TruckDiagAdminSession? = null, onOpen:(Str
     var actionMessage by remember { mutableStateOf("") }
     var busyId by remember { mutableStateOf<String?>(null) }
     var replaceTarget by remember { mutableStateOf<OnlineMaterial?>(null) }
+    fun refresh() { scope.launch {
+        loading=true
+        try { materials=withContext(Dispatchers.IO){ fetchOnlineMaterials() }; message=if(materials.isEmpty()) "В онлайн-каталоге пока нет документов." else "Материалов: ${materials.size}" }
+        catch(e:Exception){ message="Не удалось загрузить: ${e.message ?: "ошибка сети"}" }
+        finally { loading=false }
+    } }
     val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val target = replaceTarget
         val session = adminSession
@@ -45,7 +51,11 @@ fun OnlineCatalogScreen(adminSession: TruckDiagAdminSession? = null, onOpen:(Str
             busyId = target.id
             try {
                 val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Не удалось прочитать файл") }
-                val newName = withContext(Dispatchers.IO) { context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur -> if (cur.moveToFirst()) cur.getString(0) else null } }.orEmpty().ifBlank { target.name }
+                val newName = withContext(Dispatchers.IO) {
+                    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cur ->
+                        if (cur.moveToFirst()) cur.getString(0) else null
+                    }
+                }.orEmpty().ifBlank { target.name }
                 withContext(Dispatchers.IO) { replaceTruckDiagMaterial(session, target.id, newName, bytes) }
                 actionMessage = "Документ заменён для всех пользователей."
                 refresh()
@@ -53,12 +63,6 @@ fun OnlineCatalogScreen(adminSession: TruckDiagAdminSession? = null, onOpen:(Str
             finally { busyId = null; replaceTarget = null }
         }
     }
-    fun refresh() { scope.launch {
-        loading=true
-        try { materials=withContext(Dispatchers.IO){ fetchOnlineMaterials() }; message=if(materials.isEmpty()) "В онлайн-каталоге пока нет документов." else "Материалов: ${materials.size}" }
-        catch(e:Exception){ message="Не удалось загрузить: ${e.message ?: "ошибка сети"}" }
-        finally { loading=false }
-    } }
     LaunchedEffect(Unit){ refresh() }
     val shown=materials.filter { m -> val q=filter.trim().lowercase(); q.isEmpty() || listOf(m.name,m.brand,m.model,m.year,m.system,m.description).any{it.lowercase().contains(q)} }
     Column(Modifier.fillMaxSize()) {
@@ -86,6 +90,47 @@ fun OnlineCatalogScreen(adminSession: TruckDiagAdminSession? = null, onOpen:(Str
                             finally{downloading=false}
                         }},enabled=!downloading){Text(if(downloading) "Скачиваем…" else "Скачать и открыть")}
                         if (adminSession != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { replaceTarget = item; replacePicker.launch(arrayOf("*/*")) }, enabled = busyId == null) { Text("Заменить") }
+                            OutlinedButton(onClick = { replaceTarget = item; replacePicker.launch(arrayOf("*/*")) }, enabled = busyId == null) {
+                                Text(if (busyId == item.id) "Заменяем…" else "Заменить документ")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
+private fun fetchOnlineMaterials():List<OnlineMaterial>{
+    val url="${SupabaseConfig.PROJECT_URL}/rest/v1/catalog_files?select=id,name,brand,model,year,system,description,storage_path&order=created_at.desc"
+    val c=(URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod="GET"; connectTimeout=15000; readTimeout=20000
+        setRequestProperty("apikey",SupabaseConfig.PUBLISHABLE_KEY)
+        setRequestProperty("Authorization","Bearer ${SupabaseConfig.PUBLISHABLE_KEY}")
+        setRequestProperty("Accept","application/json")
+    }
+    try {
+        val code=c.responseCode; val body=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()}
+        if(code !in 200..299) error("Supabase HTTP $code: $body")
+        val a=JSONArray(body)
+        return (0 until a.length()).map { i -> val o=a.getJSONObject(i); OnlineMaterial(o.optString("id"),o.optString("name"),o.optString("brand"),o.optString("model"),o.optString("year"),o.optString("system"),o.optString("description"),o.optString("storage_path")) }
+    } finally { c.disconnect() }
+}
+private fun downloadOnlineMaterial(context:Context,item:OnlineMaterial):File{
+    val p=item.storagePath.split("/").joinToString("/") { URLEncoder.encode(it,"UTF-8").replace("+","%20") }
+    val url="${SupabaseConfig.PROJECT_URL}/storage/v1/object/public/${SupabaseConfig.BUCKET}/$p"
+    val c=(URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod="GET"; connectTimeout=15000; readTimeout=30000
+        setRequestProperty("apikey",SupabaseConfig.PUBLISHABLE_KEY)
+        setRequestProperty("Authorization","Bearer ${SupabaseConfig.PUBLISHABLE_KEY}")
+    }
+    try {
+        val code=c.responseCode
+        if(code !in 200..299) error("Storage HTTP $code: ${c.errorStream?.bufferedReader()?.use{it.readText()}.orEmpty()}")
+        val dir=File(context.filesDir,"online_materials").apply{mkdirs()}
+        val safe=item.name.replace(Regex("[^A-Za-zА-Яа-яЁё0-9._-]"),"_").ifBlank{"material.bin"}
+        val out=File(dir,"${System.currentTimeMillis()}_$safe")
+        c.inputStream.use{input->out.outputStream().use{input.copyTo(it)}}
+        return out
+    } finally { c.disconnect() }
+}
