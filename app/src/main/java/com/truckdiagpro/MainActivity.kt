@@ -279,45 +279,43 @@ fun TruckDiagApp() {
         }
     }
 
-    val filePicker = rememberLauncherForActivityResult(
+        val filePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             try {
-                val root = treeUri?.let { DocumentFile.fromTreeUri(context, it) }
-                    ?: throw IllegalStateException("Сначала нажмите «Выбрать папку хранения»")
-
                 val original = displayName(uri)
                 val ext = original.substringAfterLast('.', "bin")
                     .replace(Regex("[^A-Za-z0-9]"), "")
                     .ifBlank { "bin" }
-                val safeName = "tdp_${System.currentTimeMillis()}.$ext"
-                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                val dest = root.createFile(mime, safeName)
-                    ?: throw IllegalStateException("Не удалось создать файл")
+
+                val folder = File(context.filesDir, "materials")
+                if (!folder.exists()) folder.mkdirs()
+
+                val dest = File(folder, "tdp_${System.currentTimeMillis()}.$ext")
 
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    context.contentResolver.openOutputStream(dest.uri)?.use { output ->
+                    dest.outputStream().use { output ->
                         input.copyTo(output)
-                    } ?: throw IllegalStateException("Не удалось сохранить файл")
+                    }
                 } ?: throw IllegalStateException("Не удалось прочитать исходный файл")
 
                 val entry = TruckFile(
                     original,
-                    dest.uri.toString(),
+                    dest.absolutePath,
                     adminBrand.orEmpty(),
                     adminModel.orEmpty(),
                     pendingDescription.trim()
                 )
+
                 saveCatalog(files + entry)
                 pendingDescription = ""
-                errorMessage = "Файл сохранён в выбранной папке устройства."
+                errorMessage = "Файл сохранён во внутреннюю память TruckDiagPRO."
             } catch (e: Exception) {
                 errorMessage = "Ошибка добавления: ${e.localizedMessage ?: "неизвестно"}"
             }
         }
     }
-
     LaunchedEffect(Unit) {
         // Меняем только старый стандартный пароль, не затрагивая заданный пользователем.
         val old = prefs.getString("admin_password", null)
