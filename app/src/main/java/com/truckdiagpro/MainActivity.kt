@@ -316,13 +316,65 @@ fun TruckDiagApp() {
             }
         }
     }
-    LaunchedEffect(Unit) {
-        // Меняем только старый стандартный пароль, не затрагивая заданный пользователем.
+        LaunchedEffect(Unit) {
         val old = prefs.getString("admin_password", null)
         if (old == null || old == "1234") {
             prefs.edit().putString("admin_password", "159357").apply()
         }
-        if (treeUri != null) loadCatalog()
+
+        val catalog = File(context.filesDir, "catalog.json")
+
+        if (!catalog.exists() && treeUri != null) {
+            try {
+                val oldDoc = DocumentFile.fromTreeUri(context, treeUri!!)
+                    ?.findFile("catalog.json")
+
+                if (oldDoc != null) {
+                    val oldJson = context.contentResolver
+                        .openInputStream(oldDoc.uri)
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+
+                    if (!oldJson.isNullOrBlank()) {
+                        val oldFiles = parseCatalog(oldJson)
+                        val folder = File(context.filesDir, "materials")
+                        folder.mkdirs()
+
+                        val migrated = oldFiles.map { item ->
+                            try {
+                                val source = context.contentResolver
+                                    .openInputStream(Uri.parse(item.path))
+
+                                if (source != null) {
+                                    val ext = item.name.substringAfterLast('.', "bin")
+                                    val target = File(
+                                        folder,
+                                        "tdp_${System.currentTimeMillis()}.$ext"
+                                    )
+                                    source.use { input ->
+                                        target.outputStream().use { output ->
+                                            input.copyTo(output)
+                                        }
+                                    }
+                                    item.copy(path = target.absolutePath)
+                                } else {
+                                    item
+                                }
+                            } catch (_: Exception) {
+                                item
+                            }
+                        }
+
+                        saveCatalog(migrated)
+                        errorMessage = "Перенос завершён. Материалов: ${migrated.size}"
+                    }
+                }
+            } catch (e: Exception) {
+                errorMessage = "Ошибка переноса старых материалов: ${e.localizedMessage}"
+            }
+        }
+
+        loadCatalog()
     }
 
     LaunchedEffect(menuTree) {
