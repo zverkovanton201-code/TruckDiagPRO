@@ -214,14 +214,13 @@ fun TruckDiagApp() {
         return out
     }
 
-    fun loadCatalog() {
-        val uri = treeUri ?: return
+        fun loadCatalog() {
         try {
-            val doc = DocumentFile.fromTreeUri(context, uri)?.findFile("catalog.json")
-            if (doc != null) {
-                context.contentResolver.openInputStream(doc.uri)?.bufferedReader()?.use {
-                    files = parseCatalog(it.readText())
-                }
+            val catalog = File(context.filesDir, "catalog.json")
+            if (catalog.exists()) {
+                files = parseCatalog(catalog.readText())
+            } else {
+                files = emptyList()
             }
         } catch (e: Exception) {
             errorMessage = "Не удалось прочитать каталог: ${e.localizedMessage}"
@@ -242,26 +241,13 @@ fun TruckDiagApp() {
                 )
             }
 
-            val root = treeUri?.let { DocumentFile.fromTreeUri(context, it) }
-                ?: throw IllegalStateException("Сначала выберите папку хранения")
-
-            var doc = root.findFile("catalog.json")
-            if (doc == null) {
-                doc = root.createFile("application/json", "catalog.json")
-            }
-
-            val target = doc ?: throw IllegalStateException("Не удалось создать каталог")
-            context.contentResolver.openOutputStream(target.uri, "wt")
-                ?.bufferedWriter()
-                ?.use { it.write(arr.toString()) }
-                ?: throw IllegalStateException("Не удалось записать каталог")
-
+            val catalog = File(context.filesDir, "catalog.json")
+            catalog.writeText(arr.toString())
             files = list
         } catch (e: Exception) {
             errorMessage = "Ошибка сохранения: ${e.localizedMessage ?: "неизвестно"}"
         }
     }
-
     fun displayName(uri: Uri): String {
         var name: String? = null
         context.contentResolver.query(uri, null, null, null, null)?.use { c ->
