@@ -247,7 +247,7 @@ serve(async (req) => {
 
     try {
       const latestQuestion = messages[messages.length - 1]?.content || "";
-      const knowledge = await retrieveTechnicalKnowledge(`${vehicleContext}\n${latestQuestion}`, vehicleContext);
+      const knowledge = await retrieveTechnicalKnowledge(latestQuestion, vehicleContext);
       const knowledgeContext = buildKnowledgeContext(knowledge.hits, knowledge.status);
       const result = await gigachat(messages, knowledgeContext);
       return new Response(JSON.stringify(result), {
