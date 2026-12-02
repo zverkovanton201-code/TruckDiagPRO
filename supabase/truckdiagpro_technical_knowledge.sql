@@ -117,6 +117,15 @@ as $$
             (k.year_to is null or p_year <= k.year_to)))
       and (
           k.search_vector @@ q.tsq
+          or exists (
+              select 1
+              from regexp_split_to_table(coalesce(p_query,''), '\\s+') as term
+              where length(regexp_replace(term, '[^[:alnum:]_]+', '', 'g')) >= 3
+                and k.search_vector @@ plainto_tsquery(
+                    'simple',
+                    regexp_replace(term, '[^[:alnum:]_]+', '', 'g')
+                )
+          )
           or (length(trim(coalesce(p_query,''))) >= 3 and
               (k.title ilike '%' || trim(p_query) || '%' or
                k.component ilike '%' || trim(p_query) || '%' or
