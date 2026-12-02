@@ -100,6 +100,10 @@ fun TruckDiagApp() {
     var fh4YearMenuExpanded by remember { mutableStateOf(false) }
     var fh4Category by remember { mutableStateOf("Общие схемы") }
 
+    LaunchedEffect(Unit) {
+        scheduleTruckDiagUpdateChecks(context)
+    }
+
     var menuTree by remember { mutableStateOf(runCatching {
         val saved = prefs.getString("menu_tree_v1", null)
         if (saved.isNullOrBlank()) defaultMenuTree() else ensureVolvoStructure(menuFromJson(JSONArray(saved)))
