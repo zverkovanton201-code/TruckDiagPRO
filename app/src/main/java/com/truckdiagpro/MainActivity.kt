@@ -88,7 +88,6 @@ fun TruckDiagApp() {
     var updateChecking by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var availableUpdate by remember { mutableStateOf<TruckDiagUpdate?>(null) }
-    var downloadedUpdate by remember { mutableStateOf<File?>(null) }
     val updateScope = rememberCoroutineScope()
     var files by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
     var onlineMenuFiles by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
@@ -277,7 +276,10 @@ fun TruckDiagApp() {
         LaunchedEffect(Unit) {
         try {
             availableUpdate = withContext(Dispatchers.IO) { checkForTruckDiagUpdate(context) }
-            if (availableUpdate != null) showUpdateDialog = true
+            val dismissedCode = prefs.getLong("dismissed_update_code", 0L)
+            if (availableUpdate != null && availableUpdate!!.versionCode > dismissedCode) {
+                showUpdateDialog = true
+            }
         } catch (_: Exception) { }
     }
 
@@ -474,12 +476,6 @@ fun TruckDiagApp() {
                         enabled = !updateChecking,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
                     ) { Text(if (updateChecking) "Проверяем обновления…" else "⟳ Проверить обновление") }
-                    if (downloadedUpdate != null) {
-                        Button(
-                            onClick = { errorMessage = installTruckDiagUpdate(context, downloadedUpdate!!) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Установить скачанное обновление") }
-                    }
                     if (isAdmin) {
     Spacer(Modifier.height(12.dp))
 
@@ -644,19 +640,7 @@ fun TruckDiagApp() {
                         }
 
                         "Диагностика" -> {
-                            Text("Помощник по поиску неисправностей", style = MaterialTheme.typography.titleMedium)
-                            OutlinedButton(
-                                onClick = { section = "ИИ-диагност" },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                            ) { Text("✦ ИИ-ДИАГНОСТ") }
-                            Spacer(Modifier.height(8.dp))
-                            Text("Или выберите марку техники:")
-                            menuTree.forEach { root ->
-                                OutlinedButton(
-                                    onClick = { selectedNodeId = root.id; section = "Каталог техники" },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(root.name) }
-                            }
+                            AiDiagnosticScreen()
                         }
                         "ИИ-диагност" -> {
                             AiDiagnosticScreen()
@@ -793,8 +777,12 @@ Text("Материалы сохраняются внутри приложени�
     val updateToShow = availableUpdate
     if (showUpdateDialog && updateToShow != null) {
         val update = updateToShow
+        fun dismissUpdateNotice() {
+            prefs.edit().putLong("dismissed_update_code", update.versionCode).apply()
+            showUpdateDialog = false
+        }
         AlertDialog(
-            onDismissRequest = { showUpdateDialog = false },
+            onDismissRequest = { dismissUpdateNotice() },
             title = { Text("Доступно обновление TruckDiagPRO") },
             text = {
                 Column(
@@ -807,25 +795,11 @@ Text("Материалы сохраняются внутри приложени�
                     Text("Что нового:", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
                     Text(update.releaseNotes)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Скачать и установить обновление? Ваши материалы и настройки останутся на месте.")
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showUpdateDialog = false
-                    updateScope.launch {
-                        try {
-                            val apk = withContext(Dispatchers.IO) { downloadTruckDiagUpdate(context, update) }
-                            downloadedUpdate = apk
-                            errorMessage = installTruckDiagUpdate(context, apk)
-                        } catch (e: Exception) {
-                            errorMessage = e.message ?: "Не удалось скачать обновление."
-                        }
-                    }
-                }) { Text("Скачать и установить") }
-            },
-            dismissButton = { TextButton(onClick = { showUpdateDialog = false }) { Text("Позже") } }
+                TextButton(onClick = { dismissUpdateNotice() }) { Text("Понятно") }
+            }
         )
     }
 
