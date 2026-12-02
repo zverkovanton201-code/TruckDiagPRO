@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.provider.Settings
 import android.net.Uri
@@ -58,6 +60,9 @@ class MainActivity : ComponentActivity() {
         TruckDiagApp()
     }
 }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2026)
+        }
     }
 }
 
