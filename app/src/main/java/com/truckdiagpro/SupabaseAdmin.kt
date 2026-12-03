@@ -90,13 +90,21 @@ fun uploadTruckDiagMaterial(
         setRequestProperty("apikey", TDP_SUPABASE_KEY)
         setRequestProperty("Authorization", "Bearer ${session.accessToken}")
         setRequestProperty("Content-Type", "application/json")
-        setRequestProperty("Prefer", "return=minimal")
+        setRequestProperty("Prefer", "return=representation")
     }
     try {
         insert.outputStream.use { it.write(row.toString().toByteArray(Charsets.UTF_8)) }
         val code = insert.responseCode
         val body = (if (code in 200..299) insert.inputStream else insert.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
         if (code !in 200..299) error("Файл загружен, но запись каталога не создана (HTTP $code): $body")
+        val savedRows = runCatching { org.json.JSONArray(body) }.getOrNull()
+        if (savedRows == null || savedRows.length() == 0) {
+            error("Сервер не подтвердил сохранение записи в каталоге. Файл не считается опубликованным.")
+        }
+        val saved = savedRows.getJSONObject(0)
+        if (saved.optString("storage_path") != path || saved.optString("name") != fileName) {
+            error("Сервер вернул запись каталога, но данные не совпадают. Проверьте публикацию.")
+        }
     } finally { insert.disconnect() }
 }
 
