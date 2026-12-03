@@ -120,6 +120,17 @@ fun TruckDiagApp() {
     var menuDialogName by remember { mutableStateOf("") }
     var menuDialogTargetId by remember { mutableStateOf<String?>(null) }
 
+    // Persist menu mutations immediately on the UI action, not only in a later Compose effect.
+    fun commitMenuTree(updated: List<MenuNode>) {
+        val serialized = menuToJson(updated).toString()
+        val saved = prefs.edit().putString("menu_tree_v1", serialized).commit()
+        if (saved) {
+            menuTree = updated
+        } else {
+            errorMessage = "Не удалось сохранить меню в память телефона. Изменения не сохранены."
+        }
+    }
+
     // Системный жест/кнопка «Назад» возвращает на предыдущий экран приложения.
     BackHandler(enabled = fileToOpen != null || section != null) {
         when {
@@ -735,9 +746,9 @@ Text("Материалы сохраняются внутри приложени�
                                     onClick = {
                                         if (adminNode == null) errorMessage = "Сначала выберите элемент меню."
                                         else {
-                                            menuTree = removeMenuNode(menuTree, adminNode.id)
+                                            commitMenuTree(removeMenuNode(menuTree, adminNode.id))
                                             adminNodeId = null
-                                            errorMessage = "Элемент меню и его подразделы удалены."
+                                            if (errorMessage.isBlank()) errorMessage = "Элемент меню и его подразделы удалены."
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
@@ -883,15 +894,16 @@ Text("Материалы сохраняются внутри приложени�
                             fileBrand = inheritedBrand.ifBlank { newId },
                             fileModel = inheritedModel
                         )
-                        menuTree = if (menuDialogTargetId == null) menuTree + newNode
+                        val updatedTree = if (menuDialogTargetId == null) menuTree + newNode
                         else updateMenuNode(menuTree, menuDialogTargetId!!) {
                             it.copy(children = it.children + newNode)
                         }
+                        commitMenuTree(updatedTree)
                         adminNodeId = newId
                         showMenuDialog = false
                     } else {
                         menuDialogTargetId?.let { id ->
-                            menuTree = updateMenuNode(menuTree, id) { it.copy(name = name) }
+                            commitMenuTree(updateMenuNode(menuTree, id) { it.copy(name = name) })
                         }
                         showMenuDialog = false
                     }
