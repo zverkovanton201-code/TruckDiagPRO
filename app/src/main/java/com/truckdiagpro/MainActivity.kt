@@ -367,7 +367,7 @@ fun TruckDiagApp() {
     }
     val currentOnlineFiles = onlineMenuFiles.filter { item ->
         currentNode != null && item.brand == currentNode.fileBrand &&
-            item.model == currentOnlineModel &&
+            (item.model == currentOnlineModel || item.model.startsWith("$currentOnlineModel-")) &&
             (item.system.isBlank() || item.system == currentNode.name)
     }
     val adminPath = adminNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
