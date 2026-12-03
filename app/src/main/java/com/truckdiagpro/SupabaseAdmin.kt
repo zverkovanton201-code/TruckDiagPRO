@@ -61,21 +61,37 @@ fun uploadTruckDiagMaterial(
     description: String
 ) {
     val safeName = fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "material.bin" }
-    val path = "${UUID.randomUUID()}_$safeName"
-    val encodedPath = URLEncoder.encode(path, "UTF-8").replace("+", "%20")
-    val upload = (URL("$TDP_SUPABASE_URL/storage/v1/object/truckdiag-materials/$encodedPath").openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"; connectTimeout = 20000; readTimeout = 60000; doOutput = true
-        setRequestProperty("apikey", TDP_SUPABASE_KEY)
-        setRequestProperty("Authorization", "Bearer ${session.accessToken}")
-        setRequestProperty("Content-Type", "application/octet-stream")
-        setRequestProperty("x-upsert", "false")
+    var path = ""
+    var uploadSucceeded = false
+    var lastNetworkError: java.io.IOException? = null
+    for (attempt in 1..3) {
+        // A fresh object path avoids a collision if the server accepted a previous upload
+        // but the response was lost due to a transient connection reset.
+        path = "${UUID.randomUUID()}_$safeName"
+        val encodedPath = URLEncoder.encode(path, "UTF-8").replace("+", "%20")
+        val upload = (URL("$TDP_SUPABASE_URL/storage/v1/object/truckdiag-materials/$encodedPath").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 45000; readTimeout = 120000; doOutput = true
+            setRequestProperty("apikey", TDP_SUPABASE_KEY)
+            setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+            setRequestProperty("Content-Type", "application/octet-stream")
+            setRequestProperty("x-upsert", "false")
+        }
+        try {
+            upload.outputStream.use { it.write(bytes) }
+            val code = upload.responseCode
+            val body = (if (code in 200..299) upload.inputStream else upload.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) error("Не удалось загрузить файл в хранилище (HTTP $code): $body")
+            uploadSucceeded = true
+            lastNetworkError = null
+            break
+        } catch (e: java.io.IOException) {
+            lastNetworkError = e
+            if (attempt < 3) Thread.sleep(1500L * attempt)
+        } finally { upload.disconnect() }
     }
-    try {
-        upload.outputStream.use { it.write(bytes) }
-        val code = upload.responseCode
-        val body = (if (code in 200..299) upload.inputStream else upload.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        if (code !in 200..299) error("Не удалось загрузить файл в хранилище (HTTP $code): $body")
-    } finally { upload.disconnect() }
+    if (!uploadSucceeded) {
+        error("Соединение с онлайн-хранилищем сбрасывается. Попробуйте сменить VPN/сеть и повторить загрузку. Детали: ${lastNetworkError?.localizedMessage ?: "ошибка сети"}")
+    }
 
     val row = JSONObject()
         .put("name", fileName)
