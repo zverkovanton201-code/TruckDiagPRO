@@ -271,7 +271,10 @@ fun TruckDiagApp() {
                             }
                             pendingDescription = ""
                             pendingOnlineSystem = ""
-                            errorMessage = "Файл сохранён в онлайн-хранилище и привязан к выбранному пункту меню. Он появится у всех пользователей."
+                            // Refresh cloud catalog immediately so the published row is not hidden
+                            // by a stale in-memory list when the administrator re-enters the menu.
+                            onlineMenuFiles = withContext(Dispatchers.IO) { fetchOnlineMenuMaterials() }
+                            errorMessage = "Публикация подтверждена сервером. Онлайн-каталог обновлён."
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "Не удалось опубликовать документ."
                         }
@@ -374,11 +377,18 @@ fun TruckDiagApp() {
     val currentOnlineModel = currentNode?.fileModel.orEmpty().let { base ->
         if (base.isNotBlank() && selectedYear.isNotBlank() && !base.endsWith("-$selectedYear")) "$base-$selectedYear" else base
     }
-    val currentOnlineFiles = onlineMenuFiles.filter { item ->
-        currentNode != null && item.brand == currentNode.fileBrand &&
-            (item.model == currentOnlineModel || item.model.startsWith("$currentOnlineModel-")) &&
-            (item.system.isBlank() || item.system == currentNode.name)
+    val modelBoundOnlineFiles = onlineMenuFiles.filter { item ->
+        currentNode != null && item.brand.equals(currentNode.fileBrand, ignoreCase = true) &&
+            (item.model.equals(currentOnlineModel, ignoreCase = true) ||
+                item.model.startsWith("$currentOnlineModel-", ignoreCase = true))
     }
+    val exactSystemOnlineFiles = modelBoundOnlineFiles.filter { item ->
+        item.system.isBlank() || item.system.equals(currentNode?.name, ignoreCase = true)
+    }
+    // Admin-created custom folders may have legacy/mismatched system metadata.
+    // If strict filtering hides every item, show model-bound materials rather than an empty folder.
+    val currentOnlineFiles = if (currentNode?.id?.startsWith("node_") == true && exactSystemOnlineFiles.isEmpty())
+        modelBoundOnlineFiles else exactSystemOnlineFiles
     val adminPath = adminNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
     val adminNode = adminNodeId?.let { findMenuNode(menuTree, it) }
 
