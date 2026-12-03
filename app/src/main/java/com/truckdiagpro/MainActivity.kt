@@ -88,6 +88,7 @@ fun TruckDiagApp() {
     var updateChecking by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var availableUpdate by remember { mutableStateOf<TruckDiagUpdate?>(null) }
+    var updateDownloadInProgress by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
     var files by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
     var onlineMenuFiles by remember { mutableStateOf<List<TruckFile>>(emptyList()) }
@@ -782,7 +783,7 @@ Text("Материалы сохраняются внутри приложени�
             showUpdateDialog = false
         }
         AlertDialog(
-            onDismissRequest = { dismissUpdateNotice() },
+            onDismissRequest = { if (!updateDownloadInProgress) dismissUpdateNotice() },
             title = { Text("Доступно обновление TruckDiagPRO") },
             text = {
                 Column(
@@ -795,10 +796,44 @@ Text("Материалы сохраняются внутри приложени�
                     Text("Что нового:", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(6.dp))
                     Text(update.releaseNotes)
+                    if (updateDownloadInProgress) {
+                        Spacer(Modifier.height(16.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text("Скачиваем APK и запускаем установку…")
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { dismissUpdateNotice() }) { Text("Понятно") }
+                Button(
+                    enabled = !updateDownloadInProgress,
+                    onClick = {
+                        updateDownloadInProgress = true
+                        updateScope.launch {
+                            try {
+                                val apk = withContext(Dispatchers.IO) {
+                                    downloadTruckDiagUpdate(context, update)
+                                }
+                                val resultMessage = withContext(Dispatchers.IO) {
+                                    installTruckDiagUpdate(context, apk)
+                                }
+                                dismissUpdateNotice()
+                                errorMessage = resultMessage
+                            } catch (e: Exception) {
+                                errorMessage = e.message ?: "Не удалось скачать или установить обновление."
+                            } finally {
+                                updateDownloadInProgress = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (updateDownloadInProgress) "Загрузка…" else "Скачать и установить")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !updateDownloadInProgress,
+                    onClick = { dismissUpdateNotice() }
+                ) { Text("Позже") }
             }
         )
     }
