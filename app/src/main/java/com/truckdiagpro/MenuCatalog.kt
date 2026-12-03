@@ -30,21 +30,8 @@ val volvoSystems = listOf(
 )
 
 fun volvoModelNode(brand: String, model: String): MenuNode {
-    val years = (1990..2026).toList().asReversed().map { year ->
-        MenuNode(
-            id = "year_${brand}_${model}_$year",
-            name = year.toString(),
-            children = volvoSystems.mapIndexed { index, system ->
-                MenuNode(
-                    id = "system_${brand}_${model}_${year}_$index",
-                    name = system,
-                    fileBrand = brand,
-                    fileModel = model
-                )
-            }
-        )
-    }
-    return MenuNode("model_${brand}_$model", model, years, brand, model)
+    // В каталоге Volvo отображаются только модели — без вложенных годов выпуска.
+    return MenuNode("model_${brand}_${model}", model, emptyList(), brand, model)
 }
 
 fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { node ->
@@ -54,8 +41,8 @@ fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { no
         val existing = children.associateBy { it.name }
         node.copy(children = models.map { model ->
             val current = existing[model]
-            if (current == null || current.children.isEmpty()) volvoModelNode("VOLVO", model)
-            else current.copy(children = current.children)
+            if (current == null) volvoModelNode("VOLVO", model)
+            else current.copy(children = emptyList(), fileBrand = "VOLVO", fileModel = model)
         } + children.filter { it.name !in models })
     } else node.copy(children = children)
 }
@@ -133,4 +120,3 @@ fun findMenuPath(nodes: List<MenuNode>, id: String, path: List<MenuNode> = empty
 fun isImage(file: TruckFile): Boolean =
     file.name.substringAfterLast('.', "").lowercase() in
         listOf("jpg", "jpeg", "png", "webp", "bmp", "gif")
-
