@@ -22,6 +22,13 @@ data class MenuNode(
     val fileModel: String = ""
 )
 
+val commonSystems = listOf(
+    "Двигатель", "КПП / трансмиссия", "ABS / EBS", "Электрика кабины",
+    "Электрика двигателя", "Питание и массы", "CAN / диагностические сети",
+    "AdBlue / SCR", "Тормозная система", "Приборная панель", "Освещение",
+    "Датчики и исполнительные механизмы", "Разъёмы и распиновки", "Общие схемы"
+)
+
 val volvoSystems = listOf(
     "Общие схемы", "Двигатель", "КПП / I-Shift", "ABS / EBS",
     "Электрика кабины", "Электрика двигателя", "Питание и массы",
@@ -39,7 +46,12 @@ fun volvoModelNode(brand: String, model: String): MenuNode {
 
 fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { node ->
     val children = ensureVolvoStructure(node.children)
-    if (node.id == "brand_VOLVO" || node.name.equals("VOLVO", ignoreCase = true)) {
+    if (node.id.startsWith("model_") && node.fileBrand.isNotBlank() && node.fileModel.isNotBlank() && children.isEmpty()) {
+        val systems = (if (node.fileBrand.equals("VOLVO", ignoreCase = true)) volvoSystems else commonSystems).map { system ->
+            MenuNode("system_${node.fileBrand}_${node.fileModel}_${system}", system, emptyList(), node.fileBrand, node.fileModel)
+        }
+        node.copy(children = systems)
+    } else if (node.id == "brand_VOLVO" || node.name.equals("VOLVO", ignoreCase = true)) {
         val models = listOf("FH", "FH12", "FH4", "FM", "FMX", "VNL")
         val existing = children.associateBy { it.name }
         node.copy(children = models.map { model ->
@@ -67,7 +79,7 @@ fun defaultMenuTree(): List<MenuNode> {
     val truckNodes = brands.map { (brand, models) ->
         MenuNode("brand_$brand", brand, models.map { model ->
             if (brand == "VOLVO") volvoModelNode(brand, model)
-            else MenuNode("model_${brand}_$model", model, fileBrand = brand, fileModel = model)
+            else MenuNode("model_${brand}_$model", model, commonSystems.map { system ->\n                MenuNode("system_${brand}_${model}_${system}", system, emptyList(), brand, model)\n            }, fileBrand = brand, fileModel = model)
         })
     }
     return listOf(
