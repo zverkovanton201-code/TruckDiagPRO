@@ -79,7 +79,9 @@ fun defaultMenuTree(): List<MenuNode> {
     val truckNodes = brands.map { (brand, models) ->
         MenuNode("brand_$brand", brand, models.map { model ->
             if (brand == "VOLVO") volvoModelNode(brand, model)
-            else MenuNode("model_${brand}_$model", model, commonSystems.map { system ->\n                MenuNode("system_${brand}_${model}_${system}", system, emptyList(), brand, model)\n            }, fileBrand = brand, fileModel = model)
+            else MenuNode("model_${brand}_$model", model, commonSystems.map { system ->
+                MenuNode("system_${brand}_${model}_${system}", system, emptyList(), brand, model)
+            }, fileBrand = brand, fileModel = model)
         })
     }
     return listOf(
