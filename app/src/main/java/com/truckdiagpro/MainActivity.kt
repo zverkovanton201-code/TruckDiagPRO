@@ -111,7 +111,7 @@ fun TruckDiagApp() {
 
     var menuTree by remember { mutableStateOf(runCatching {
         val saved = prefs.getString("menu_tree_v1", null)
-        if (saved.isNullOrBlank()) defaultMenuTree() else ensureVolvoStructure(menuFromJson(JSONArray(saved)))
+        if (saved.isNullOrBlank()) defaultMenuTree() else ensureVolvoStructure(repairMenuFileBindings(menuFromJson(JSONArray(saved))))
     }.getOrElse { defaultMenuTree() }) }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
     var adminNodeId by remember { mutableStateOf<String?>(null) }
@@ -865,7 +865,14 @@ Text("Материалы сохраняются внутри приложени�
                         errorMessage = "Введите название пункта меню."
                     } else if (menuDialogMode == "add") {
                         val newId = "node_${System.currentTimeMillis()}"
-                        val newNode = MenuNode(newId, name, fileBrand = newId)
+                        val parentNode = menuDialogTargetId?.let { findMenuNode(menuTree, it) }
+                        val inheritedBrand = parentNode?.fileBrand.orEmpty()
+                        val inheritedModel = parentNode?.fileModel.orEmpty()
+                        val newNode = MenuNode(
+                            newId, name,
+                            fileBrand = inheritedBrand.ifBlank { newId },
+                            fileModel = inheritedModel
+                        )
                         menuTree = if (menuDialogTargetId == null) menuTree + newNode
                         else updateMenuNode(menuTree, menuDialogTargetId!!) {
                             it.copy(children = it.children + newNode)
