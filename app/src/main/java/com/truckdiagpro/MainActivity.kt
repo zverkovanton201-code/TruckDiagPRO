@@ -346,7 +346,11 @@ fun TruckDiagApp() {
     }
 
     LaunchedEffect(menuTree) {
-        prefs.edit().putString("menu_tree_v1", menuToJson(menuTree).toString()).apply()
+        val serializedMenu = menuToJson(menuTree).toString()
+        val persisted = withContext(Dispatchers.IO) {
+            prefs.edit().putString("menu_tree_v1", serializedMenu).commit()
+        }
+        if (!persisted) errorMessage = "Не удалось записать изменения меню в память телефона. Проверьте свободное место."
     }
 
     LaunchedEffect(section, selectedNodeId) {
