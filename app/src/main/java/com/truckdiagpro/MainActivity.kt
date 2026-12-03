@@ -124,6 +124,11 @@ fun TruckDiagApp() {
     BackHandler(enabled = fileToOpen != null || section != null) {
         when {
             fileToOpen != null -> fileToOpen = null
+            section == "Электросхемы" && selectedNodeId != null -> {
+                val path = selectedNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
+                section = "Каталог техники"
+                selectedNodeId = path.dropLast(1).lastOrNull()?.id
+            }
             section == "Каталог техники" && selectedNodeId != null -> {
                 val path = selectedNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
                 selectedNodeId = path.dropLast(1).lastOrNull()?.id
@@ -506,20 +511,19 @@ fun TruckDiagApp() {
                             } else {
                                 children.forEach { node ->
                                     OutlinedButton(
-                                        onClick = { selectedNodeId = node.id },
+                                        onClick = {
+                                            if (node.children.isEmpty() && node.fileBrand.isNotBlank()) {
+                                                selectedNodeId = node.id
+                                                selectedBrand = node.fileBrand
+                                                selectedModel = node.fileModel
+                                                section = "Электросхемы"
+                                            } else {
+                                                selectedNodeId = node.id
+                                            }
+                                        },
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text(node.name) }
                                 }
-                            }
-                            if (currentNode != null && currentNode.fileBrand.isNotBlank()) {
-                                Button(
-                                    onClick = {
-                                        selectedBrand = currentNode.fileBrand.ifBlank { currentNode.id }
-                                        selectedModel = currentNode.fileModel
-                                        section = "Электросхемы"
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Открыть электросхемы и материалы") }
                             }
                         }
 
