@@ -30,8 +30,11 @@ val volvoSystems = listOf(
 )
 
 fun volvoModelNode(brand: String, model: String): MenuNode {
-    // В каталоге Volvo отображаются только модели — без вложенных годов выпуска.
-    return MenuNode("model_${brand}_${model}", model, emptyList(), brand, model)
+    // Годы скрыты, но системные разделы сохраняются, чтобы онлайн-файлы оставались доступны.
+    val systems = volvoSystems.map { system ->
+        MenuNode("system_${brand}_${model}_${system}", system, emptyList(), brand, model)
+    }
+    return MenuNode("model_${brand}_${model}", model, systems, brand, model)
 }
 
 fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { node ->
@@ -42,7 +45,7 @@ fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { no
         node.copy(children = models.map { model ->
             val current = existing[model]
             if (current == null) volvoModelNode("VOLVO", model)
-            else current.copy(children = emptyList(), fileBrand = "VOLVO", fileModel = model)
+            else volvoModelNode("VOLVO", model).copy(id = current.id, name = current.name, fileBrand = "VOLVO", fileModel = model)
         } + children.filter { it.name !in models })
     } else node.copy(children = children)
 }
