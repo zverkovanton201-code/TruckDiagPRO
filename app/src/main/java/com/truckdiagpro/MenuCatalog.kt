@@ -62,6 +62,17 @@ fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { no
     } else node.copy(children = children)
 }
 
+
+/** Repair legacy admin-created folder bindings so cloud PDFs remain visible after reopening. */
+fun repairMenuFileBindings(nodes: List<MenuNode>, inheritedBrand: String = "", inheritedModel: String = ""): List<MenuNode> =
+    nodes.map { node ->
+        val custom = node.id.startsWith("node_") && node.fileBrand == node.id && node.fileModel.isBlank()
+        val brand = if (custom && inheritedBrand.isNotBlank() && inheritedModel.isNotBlank()) inheritedBrand else node.fileBrand
+        val model = if (custom && inheritedBrand.isNotBlank() && inheritedModel.isNotBlank()) inheritedModel else node.fileModel
+        node.copy(fileBrand = brand, fileModel = model,
+            children = repairMenuFileBindings(node.children, brand.ifBlank { inheritedBrand }, model.ifBlank { inheritedModel }))
+    }
+
 fun defaultMenuTree(): List<MenuNode> {
     val brands = linkedMapOf(
         "VOLVO" to listOf("FH", "FH12", "FH4", "FM", "FMX", "VNL"),
