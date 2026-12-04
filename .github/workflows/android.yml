@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/truckdiagpro-update
+      - restart-from-229
 
 permissions:
   contents: write
