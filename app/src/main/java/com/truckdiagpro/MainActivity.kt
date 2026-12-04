@@ -389,6 +389,34 @@ fun TruckDiagApp() {
         }
     }
 
+    // Periodically refresh shared menu and files while screens are open, so edits made by
+    // the administrator become visible to other users without restarting the application.
+    LaunchedEffect(sharedMenuLoaded, menuDirty) {
+        if (sharedMenuLoaded && !menuDirty) {
+            while (true) {
+                kotlinx.coroutines.delay(12000)
+                if (!menuDirty) {
+                    try {
+                        val shared = withContext(Dispatchers.IO) { fetchTruckDiagSharedMenu() }
+                        if (shared != null && !menuDirty) {
+                            val normalized = ensureVolvoStructure(shared)
+                            menuTree = normalized
+                            if (selectedNodeId != null && findMenuNode(normalized, selectedNodeId.orEmpty()) == null) {
+                                selectedNodeId = null
+                            }
+                            if (adminNodeId != null && findMenuNode(normalized, adminNodeId.orEmpty()) == null) {
+                                adminNodeId = null
+                            }
+                        }
+                        onlineMenuFiles = withContext(Dispatchers.IO) { fetchOnlineMenuMaterials() }
+                    } catch (e: Exception) {
+                        onlineMenuError = e.message ?: "Не удалось обновить общие данные."
+                    }
+                }
+            }
+        }
+    }
+
     val currentPath = selectedNodeId?.let { findMenuPath(menuTree, it) }.orEmpty()
     val currentNode = selectedNodeId?.let { findMenuNode(menuTree, it) }
 
