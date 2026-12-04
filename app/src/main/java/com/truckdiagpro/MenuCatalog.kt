@@ -30,23 +30,16 @@ val volvoSystems = listOf(
 )
 
 fun volvoModelNode(brand: String, model: String): MenuNode {
-    val years = (1990..2026).toList().asReversed().map { year ->
+    val systems = volvoSystems.mapIndexed { index, system ->
         MenuNode(
-            id = "year_${brand}_${model}_$year",
-            name = year.toString(),
-            children = volvoSystems.mapIndexed { index, system ->
-                MenuNode(
-                    id = "system_${brand}_${model}_${year}_$index",
-                    name = system,
-                    fileBrand = brand,
-                    fileModel = model
-                )
-            }
+            id = "system_${brand}_${model}_$index",
+            name = system,
+            fileBrand = brand,
+            fileModel = model
         )
     }
-    return MenuNode("model_${brand}_$model", model, years, brand, model)
+    return MenuNode("model_${brand}_$model", model, systems, brand, model)
 }
-
 fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { node ->
     val children = ensureVolvoStructure(node.children)
     if (node.id == "brand_VOLVO" || node.name.equals("VOLVO", ignoreCase = true)) {
@@ -54,8 +47,8 @@ fun ensureVolvoStructure(nodes: List<MenuNode>): List<MenuNode> = nodes.map { no
         val existing = children.associateBy { it.name }
         node.copy(children = models.map { model ->
             val current = existing[model]
-            if (current == null || current.children.isEmpty()) volvoModelNode("VOLVO", model)
-            else current.copy(children = current.children)
+            // Rebuild Volvo model folders with systems directly; years are removed.
+            volvoModelNode("VOLVO", model)
         } + children.filter { it.name !in models })
     } else node.copy(children = children)
 }
