@@ -113,6 +113,8 @@ fun TruckDiagApp() {
         val saved = prefs.getString("menu_tree_v1", null)
         if (saved.isNullOrBlank()) defaultMenuTree() else ensureVolvoStructure(menuFromJson(JSONArray(saved)))
     }.getOrElse { defaultMenuTree() }) }
+    var sharedMenuLoaded by remember { mutableStateOf(false) }
+    var menuDirty by remember { mutableStateOf(false) }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
     var adminNodeId by remember { mutableStateOf<String?>(null) }
     var showMenuDialog by remember { mutableStateOf(false) }
@@ -340,8 +342,37 @@ fun TruckDiagApp() {
         loadCatalog()
     }
 
-    LaunchedEffect(menuTree) {
+    // Load the shared menu from Supabase first. Local preferences remain a fallback for offline use.
+    LaunchedEffect(Unit) {
+        try {
+            val shared = withContext(Dispatchers.IO) { fetchTruckDiagSharedMenu() }
+            if (shared != null) {
+                menuTree = ensureVolvoStructure(shared)
+                menuDirty = false
+            } else {
+                // A fresh cloud installation has no row yet; publish the current starter menu
+                // after the verified administrator signs in.
+                menuDirty = true
+            }
+        } catch (e: Exception) {
+            onlineMenuError = e.message ?: "Не удалось получить общее меню из облака."
+        } finally {
+            sharedMenuLoaded = true
+        }
+    }
+
+    LaunchedEffect(menuTree, sharedMenuLoaded, menuDirty, adminSession) {
         prefs.edit().putString("menu_tree_v1", menuToJson(menuTree).toString()).apply()
+        val session = adminSession
+        if (sharedMenuLoaded && menuDirty && session != null) {
+            try {
+                withContext(Dispatchers.IO) { publishTruckDiagSharedMenu(session, menuTree) }
+                menuDirty = false
+                errorMessage = "Изменения меню опубликованы онлайн и доступны всем пользователям."
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Не удалось синхронизировать меню с облаком."
+            }
+        }
     }
 
     LaunchedEffect(section, selectedNodeId) {
@@ -718,6 +749,7 @@ Text("Материалы сохраняются внутри приложени�
                                         if (adminNode == null) errorMessage = "Сначала выберите элемент меню."
                                         else {
                                             menuTree = removeMenuNode(menuTree, adminNode.id)
+                                            menuDirty = true
                                             adminNodeId = null
                                             errorMessage = "Элемент меню и его подразделы удалены."
                                         }
@@ -862,11 +894,13 @@ Text("Материалы сохраняются внутри приложени�
                         else updateMenuNode(menuTree, menuDialogTargetId!!) {
                             it.copy(children = it.children + newNode)
                         }
+                        menuDirty = true
                         adminNodeId = newId
                         showMenuDialog = false
                     } else {
                         menuDialogTargetId?.let { id ->
                             menuTree = updateMenuNode(menuTree, id) { it.copy(name = name) }
+                            menuDirty = true
                         }
                         showMenuDialog = false
                     }
