@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/truckdiagpro-update
+      - cloud-menu-sync-20261204
 
 permissions:
   contents: write
@@ -71,6 +72,7 @@ jobs:
             echo "TDS_RELEASE_NOTES"
           } >> "$GITHUB_OUTPUT"
       - name: Публикация обновления для приложения
+        if: github.ref == 'refs/heads/feature/truckdiagpro-update' || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile-latest
