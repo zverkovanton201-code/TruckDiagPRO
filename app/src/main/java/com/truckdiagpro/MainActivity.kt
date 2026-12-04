@@ -734,6 +734,11 @@ fun TruckDiagApp() {
                                Text("Хранилище: внутренняя память TruckDiagPRO")
 Text("Материалы сохраняются внутри приложения и доступны офлайн.")
 
+                                OutlinedButton(
+                                    onClick = { section = "Онлайн-каталог" },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Управление общими онлайн-файлами") }
+
                                 Text("УПРАВЛЕНИЕ МЕНЮ")
                                 OutlinedButton(
                                     onClick = { adminNodeId = null },
